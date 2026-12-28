@@ -22,13 +22,25 @@ usage() {
 T
 }
 
-files() {  # az storage file ..., on our share
-  if [ -z "${AZURE_STORAGE_KEY:-}" ]; then
-    AZURE_STORAGE_ACCOUNT=$(az storage account list -g "$GROUP" --query "[?starts_with(name, 'roofs')].name | [0]" -o tsv)
-    AZURE_STORAGE_KEY=$(az storage account keys list -g "$GROUP" -n "$AZURE_STORAGE_ACCOUNT" --query '[0].value' -o tsv)
-    export AZURE_STORAGE_ACCOUNT AZURE_STORAGE_KEY
-  fi
-  az storage "$@"
+login() {  # to the share, for `az storage` and curl
+  AZURE_STORAGE_ACCOUNT=$(az storage account list -g "$GROUP" --query "[?starts_with(name, 'roofs')].name | [0]" -o tsv)
+  AZURE_STORAGE_KEY=$(az storage account keys list -g "$GROUP" -n "$AZURE_STORAGE_ACCOUNT" --query '[0].value' -o tsv)
+  export AZURE_STORAGE_ACCOUNT AZURE_STORAGE_KEY
+}
+
+names() { az storage file list -s roofs -p "$1" --num-results '*' --query '[].name' -o tsv; }
+
+upload() {  # a folder of files or chunks. `az` sends one file after another, so several of them share the work by the start of the names
+  find "$1" -mindepth 1 -maxdepth 1 -printf '%f\n' | cut -c1-3 | sort -u |
+    xargs -P 8 -I{} az storage file upload-batch -d roofs --destination-path "$2" -s "$1" --pattern '{}*' --no-progress -o none
+}
+
+download() {  # reads paths on the share, puts them in $1, many at a time
+  local pass
+  pass=$(az storage share generate-sas -n roofs --permissions r --https-only --expiry "$(date -u -d '+3 hours' +%Y-%m-%dT%H:%MZ)" -o tsv)
+  # By way of a file description, as the pass should not show in the list of processes.
+  curl -sS --parallel --parallel-max 24 --fail --retry 5 --create-dirs --config <(
+    while read -r path; do printf 'url = "https://%s.file.core.windows.net/roofs/%s?%s"\noutput = "%s/%s"\n' "$AZURE_STORAGE_ACCOUNT" "$path" "$pass" "$1" "$path"; done)
 }
 
 executions() { az containerapp job execution list -g "$GROUP" -n roofs --query "[].properties.status" -o tsv; }
@@ -42,17 +54,17 @@ create() {
   echo "making the storage and the job in $region"
   az deployment group create -g "$GROUP" -n main -f azure/main.bicep -o none \
     -p image="$IMAGE" environmentGroup="$ENV_GROUP" environmentName="$ENV_NAME"
-  files directory create -s roofs -n plan -o none
-  if [ "$(files file exists -s roofs -p plan/plan.json --query exists -o tsv)" = true ]; then
+  login
+  for d in results failed plan plan/chunks; do az storage directory create -s roofs -n $d -o none; done
+  if [ "$(az storage file exists -s roofs -p plan/plan.json --query exists -o tsv)" = true ]; then
     echo "the plan is there already"
     return
   fi
-  echo "uploading the plan and the results so far; this takes some minutes"
-  for d in results failed; do files directory create -s roofs -n $d -o none; done
-  if [ -d "$DATA/results" ]; then files file upload-batch -d roofs --destination-path results -s "$DATA/results" --max-connections 8 -o none; fi
-  files file upload-batch -d roofs --destination-path plan/chunks -s "$DATA/plan/chunks" --max-connections 8 -o none
+  echo "uploading the plan and the results so far"
+  if [ -d "$DATA/results" ]; then upload "$DATA/results" results; fi
+  upload "$DATA/plan/chunks" plan/chunks
   # Last, so that a plan that is there is whole.
-  for f in scan.json plan.json; do files file upload -s roofs --source "$DATA/plan/$f" -p plan/$f -o none; done
+  for f in scan.json plan.json; do az storage file upload -s roofs --source "$DATA/plan/$f" -p plan/$f --no-progress -o none; done
 }
 
 start() {
@@ -70,20 +82,38 @@ start() {
 }
 
 status() {
+  login
   echo "runs:"; executions | sort | uniq -c
-  echo "chunks on the share: $(files file list -s roofs -p results --num-results '*' --query 'length(@)' -o tsv)"
-  failed=$(files file list -s roofs -p failed --num-results '*' --query '[].name' -o tsv)
+  echo "chunks on the share: $(names results | wc -l)"
+  failed=$(names failed)
   if [ -n "$failed" ]; then echo "failed (\`fetch\` brings the reasons):" $failed; fi
 }
 
 fetch() {
+  login
   into="$DATA/work/azure"
-  rm -rf "$into"; mkdir -p "$into"
-  for d in results failed; do files file download-batch -s roofs -d "$into" --pattern "$d/*" --max-connections 8 -o none; done
-  mkdir -p "$into/results"
+  rm -rf "$into"; mkdir -p "$into/results"
+  # chunk.json tells which chunks are whole and which we have. Those still being written have none, hence curl may complain here.
+  names results > "$into/there"
+  sed 's|.*|results/&/chunk.json|' "$into/there" | download "$into" 2>/dev/null || true
+  found=$(find "$into/results" -name chunk.json | wc -l)
+  echo "$found of $(wc -l < "$into/there") chunks on the share are whole"
+  [ "$found" != 0 ] || { echo "None could be read, so something is wrong."; exit 1; }
+  for c in "$into"/results/*/; do
+    c=$(basename "$c")
+    [ -f "$into/results/$c/chunk.json" ] || continue
+    if cmp -s "$into/results/$c/chunk.json" "$DATA/results/$c/chunk.json"; then rm -r "${into:?}/results/$c"; continue; fi
+    jq -r --arg c "$c" '.files | keys[] | "results/\($c)/\(.)"' "$into/results/$c/chunk.json"
+  done > "$into/wanted"
+  if [ -s "$into/wanted" ]; then download "$into" < "$into/wanted"; fi
   uv run python -m roofs collect "$into/results"
   uv run python -m roofs check
-  if [ -d "$into/failed" ] && [ -n "$(ls "$into/failed")" ]; then echo "The reasons of failures are in $into/failed"; rm -rf "$into/results"; else rm -rf "$into"; fi
+  rm -rf "$into"
+  failed=$(names failed)
+  if [ -n "$failed" ]; then
+    sed 's|^|failed/|' <<<"$failed" | download "$into"
+    echo "The reasons of failures are in $into/failed"
+  fi
 }
 
 delete() {

@@ -7,6 +7,8 @@ The country is cut into 912 chunks of 5 × 5 km. A chunk is done as a whole and 
 go on, and be spread over machines. How it works and why: [design](docs/2026-12-28-national-design.md). An earlier trial on 17 km²:
 [results](docs/2026-12-28-trial-results.md).
 
+See them on a map: [demo](https://jakaskerjanc.github.io/slovenia-roofs/).
+
 ## With Docker
 
 Needs Docker on Linux with an Intel or AMD processor, about 10 GB of free disk, and 4 GB of memory for each worker.
@@ -42,6 +44,27 @@ Needs [uv](https://docs.astral.sh/uv/). Then the same commands, as `uv run pytho
 To move a run that has begun, copy `data/plan` and `data/results`; `run` skips what is there. Do not let two machines share one data folder
 over a network. On one machine any number of runs can share it.
 
+If the machines see a common folder, such as a network drive, copy `data/plan` to it and use `roofs run --share <folder> --part 1/3`: the plan is
+taken from there, chunks that are done there are skipped, and results are put there. The work itself stays on each machine's own disk.
+`roofs collect <folder>/results` takes such results over, those that are missing here or newer.
+
+## On Azure
+
+`azure.sh` runs many parts at the same time on Azure Container Apps, each in a container with 1 core and 2 GB. It needs `az` (signed in), `jq`
+and `curl` here, and a Container Apps environment that exists already: a student subscription may have only one. The one used is named at
+the top of the script, with the other settings.
+
+    ./azure.sh create      # storage and job; uploads the plan and the results so far, about 5 minutes
+    ./azure.sh start       # 50 runs, each with its own part; `start 3 E560N175 ...` for a trial
+    ./azure.sh status      # what runs, what is done, what failed
+    ./azure.sh fetch       # copy new results to data/results and check them; also while it runs
+    ./azure.sh stop        # finished chunks stay; `start` goes on with the rest
+    ./azure.sh delete      # remove it all, so that it costs nothing more
+
+A run that breaks off is tried twice more by Azure. After that, or for chunks that failed, use `start` again when all runs have ended.
+The container comes from `ghcr.io/jakaskerjanc/slovenia-roofs`. GitHub tests and publishes it when the code changes: `latest` is `main`, and
+each branch has a tag of its own, to be used with `ROOFS_IMAGE=... ./azure.sh create`.
+
 ## When something goes wrong
 
 - **It was stopped or lost the network**: run the same command again. Scan squares that were fetched are kept.
@@ -71,6 +94,13 @@ The `status` of a building:
 `scan` says which survey was used. `LSS_2011-2015` is the old one, used for about a tenth of the country that the open copy of the new scan lacks.
 To replace it, put the GKOT file of a square from GURS in `data/scan` and use `run --better`.
 
+## The demo page
+
+`uv run python -m roofs page` builds it in `build/page` from `site` and `data/results`; look at it with
+`python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, with all chunks that are in git then.
+It draws the ground flat, so each building stands at height 0. Clicking one shows its numbers and a link to the CityJSON of its chunk.
+The page keeps its own compact files, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON.
+
 ## Outlines from GURS
 
 EUBUCCO's outlines come with a share-alike licence. To use GURS's own file of above-ground outlines instead, download it by hand, put it in
@@ -80,4 +110,5 @@ the national file.**
 ## Sources
 
 Scan: Geodetska uprava Republike Slovenije, CLSS 2023–2025 and LSS 2011–2015, CC BY 4.0, from Flai's open copy.
+Demo page: [MapLibre](https://maplibre.org), map by OpenFreeMap from OpenStreetMap, aerial photo by Esri.
 Outlines: EUBUCCO v0.2, ODbL 1.0, from GURS and others; or GURS, CC BY 4.0. Models: [Roofer](https://github.com/3DBAG/roofer) v1.1.0-beta.2.

@@ -27,8 +27,13 @@ def main():
             c.add_argument("--left", action="store_true", help="print only the names of the chunks that are left")
     commands.add_parser("collect", help="take over results from another folder, those that are missing here or newer").add_argument("folder", type=Path)
     commands.add_parser("finish", help="put all results together")
+    commands.add_parser("page", help="build the demo page in build/page, from the results only")
     a = p.parse_args()
 
+    if a.command == "page":
+        # Needs a library that only the development setup has.
+        from . import page
+        return page.page(cores)
     from . import finish, get, plan, run, share
     if a.command == "get":
         get.get(not a.tools_only)
