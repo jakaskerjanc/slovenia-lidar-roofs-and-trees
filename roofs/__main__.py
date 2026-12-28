@@ -1,5 +1,6 @@
 import argparse
 import os
+from pathlib import Path
 
 
 def main():
@@ -21,24 +22,33 @@ def main():
             c.add_argument("--jobs", type=int, help=f"cores for each worker (default: all {cores}, shared)")
             c.add_argument("--again", action="store_true", help="also chunks made with an older version or other outlines")
             c.add_argument("--better", action="store_true", help="also chunks for which a newer scan has come since")
+            c.add_argument("--share", type=Path, help="a folder that several machines see: take the plan from it, skip what is done there, put results there")
         if name == "status":
             c.add_argument("--left", action="store_true", help="print only the names of the chunks that are left")
+    commands.add_parser("collect", help="take over results from another folder, those that are missing here or newer").add_argument("folder", type=Path)
     commands.add_parser("finish", help="put all results together")
     a = p.parse_args()
 
-    from . import finish, get, plan, run
+    from . import finish, get, plan, run, share
     if a.command == "get":
         get.get(not a.tools_only)
     elif a.command == "prepare":
         plan.prepare(a.outlines, a.crs)
     elif a.command == "finish":
         finish.finish(cores)
+    elif a.command == "collect":
+        run.collect(a.folder)
     else:
+        there = a.share if a.command == "run" else None
+        if there:
+            share.bring_plan(there)
         names = run.choose(a.chunks, a.part)
         if a.command == "run":
-            todo = run.to_do(names, a.again, a.better)[:a.limit]
+            todo = run.to_do(names, a.again, a.better, there and there / "results")[:a.limit]
+            if there:
+                share.bring_chunks(there, todo)
             print(f"{len(todo)} chunks to do")
-            run.run(todo, a.workers, a.jobs or max(1, cores // a.workers))
+            run.run(todo, a.workers, a.jobs or max(1, cores // a.workers), there)
         elif a.command == "check":
             run.check(names)
         elif a.left:
