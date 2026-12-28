@@ -35,9 +35,10 @@ jq -r --arg all "$all" '"3D models of buildings in Slovenia with real roof shape
 
 title="Results: $done of $all chunks"
 part=true; [ "$done" != "$all" ] || { title="Results: all of Slovenia"; part=false; }
+# One that was broken off while uploading is there as a draft.
 if gh release view "$TAG" > /dev/null 2>&1; then
   gh release upload "$TAG" "$out"/* --clobber
-  gh release edit "$TAG" --title "$title" --notes-file "$notes" --prerelease=$part
+  gh release edit "$TAG" --draft=false --title "$title" --notes-file "$notes" --prerelease=$part
 else
   gh release create "$TAG" "$out"/* --target "$(git rev-parse HEAD)" --title "$title" --notes-file "$notes" --prerelease=$part
 fi

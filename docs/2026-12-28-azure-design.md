@@ -26,8 +26,15 @@ and results copied here from the storage. How to use it is in the [README](../RE
 - A container that is killed says nothing and starts with the same chunk again. So a note is put on the share when a chunk is begun, and a
   chunk with such a note comes last.
 
+- Python kept part of the memory of each square, which adds up over a chunk. `MALLOC_MMAP_THRESHOLD_` in the Dockerfile makes it give the memory back.
+- Azure moved one container to another machine in the middle of a chunk. It went on with its other chunks by itself.
+
 ## Tried
 
-Three small chunks (169 buildings) in three containers at once: 13 to 15 seconds each, about 10 MB/s. `fetch` brought them here whole.
+On 28 December 2026, in France, 50 containers at once did 160 chunks with about 208,000 buildings; no chunk failed. It was then stopped on purpose.
 
-Not tried: 50 at once.
+- About 19 container hours, some 2 dollars at list prices. The whole country would be 10 to 15 dollars and about three hours.
+- About 7 MB/s for each container when all are at work, 10 MB/s when only a few are.
+- The largest chunk by download, Maribor with 17,287 buildings, took 68 minutes: 14 for the scan, 53 for Roofer, 1 for the rest. It ran with the points in
+  pieces, but before the memory of squares was given back, and came close to 2 GB. No chunk that large has been done with both yet.
+- The new code gives the same bytes: seen on two small chunks, and on the clouds of the dense square.
