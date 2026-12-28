@@ -1,0 +1,30 @@
+{
+ "chunk": "E600N180",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "d7ca42390aa185ea"
+ },
+ "buildings": 51,
+ "status": {
+  "measured": 30,
+  "not on scan": 20,
+  "uncertain": 1
+ },
+ "without_outline": 15,
+ "old_scan": [],
+ "no_scan": [],
+ "fetched_MB": 97,
+ "began": 1798491226,
+ "ended": 1798491242,
+ "seconds": {
+  "scan": 10,
+  "roofer": 3,
+  "rest": 2
+ },
+ "files": {
+  "buildings.parquet": "74b24805271da71fa2a11cffa7355b7d11777e2ac5e44af39eadb1eb0916e978",
+  "models.city.jsonl.gz": "b54b478dc4248077a6c01dcdbaddb92a42a0678ef29fea51102b2075b576992a",
+  "sightline.json.gz": "e6cd7326f029ef3e2cffadd0fca281197ae8a03fc2447164a34a6fbecfe07281"
+ }
+}
