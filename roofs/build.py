@@ -91,6 +91,7 @@ def fetch(squares: dict[str, np.ndarray], own: set[str], every, work: Path, say)
             if len(cloud):
                 scan.write(work / "clouds" / f"{s}.laz", cloud)
             pack.write_grid(work / "grids" / f"{s}.npz", heights(s, cloud))
+            del got, cloud  # not to hold two squares at once
             if s in own:
                 numbers["without_outline"] = without_outline(sample, tree)
             write_whole(note, json.dumps(numbers | {"seconds": round(time.time() - began, 1)}))
