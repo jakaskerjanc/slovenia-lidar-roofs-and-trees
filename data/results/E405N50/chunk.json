@@ -1,0 +1,30 @@
+{
+ "chunk": "E405N50",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "46404390a81e5f9d"
+ },
+ "buildings": 2,
+ "status": {
+  "not on scan": 2
+ },
+ "without_outline": 3,
+ "old_scan": [
+  "409_50"
+ ],
+ "no_scan": [],
+ "fetched_MB": 2,
+ "began": 1798482903,
+ "ended": 1798482906,
+ "seconds": {
+  "scan": 1,
+  "roofer": 0,
+  "rest": 2
+ },
+ "files": {
+  "buildings.parquet": "8897cdf3b343f3b7c259d88bb3dbeaeaaf2bde9d912eb865e15fd25ec565af30",
+  "models.city.jsonl.gz": "7e4780cbe5cd102a27f5a73ca111d27256ea3c0f4c96277d12271164da4fc058",
+  "sightline.json.gz": "64406e753d82e11c6bd63d1d04bb6aa083eefa0a46949bbfce994d556b989f0f"
+ }
+}

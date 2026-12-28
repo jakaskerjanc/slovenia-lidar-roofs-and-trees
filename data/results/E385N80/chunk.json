@@ -1,0 +1,31 @@
+{
+ "chunk": "E385N80",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "0c9ba84cea97e74d"
+ },
+ "buildings": 180,
+ "status": {
+  "failed": 1,
+  "measured": 166,
+  "not on scan": 11,
+  "uncertain": 2
+ },
+ "without_outline": 3,
+ "old_scan": [],
+ "no_scan": [],
+ "fetched_MB": 125,
+ "began": 1798476130,
+ "ended": 1798476331,
+ "seconds": {
+  "scan": 191,
+  "roofer": 7,
+  "rest": 3
+ },
+ "files": {
+  "buildings.parquet": "d0c28e8b249927ca361a759d701a3627d5421a7201aa5d36dcc2e776eb7ae8cc",
+  "models.city.jsonl.gz": "c1056991fb34aa3ea6751352f6d5fb7b031167f57e10ddbd070f713d5ea37d63",
+  "sightline.json.gz": "ef036cfafbd52ee568952653332ffe8a2cd209a52f38df62fc2cdc3be3ab2094"
+ }
+}

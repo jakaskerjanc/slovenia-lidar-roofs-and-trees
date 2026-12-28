@@ -1,5 +1,6 @@
 .venv
-/data
+/data/*
+!/data/results
 /build
 __pycache__/
 *.part

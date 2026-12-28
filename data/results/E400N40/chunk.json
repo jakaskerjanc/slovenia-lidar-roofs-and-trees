@@ -1,0 +1,55 @@
+{
+ "chunk": "E400N40",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "d8f05873df2e7937"
+ },
+ "buildings": 6464,
+ "status": {
+  "failed": 7,
+  "measured": 4534,
+  "not on scan": 1708,
+  "uncertain": 215
+ },
+ "without_outline": 38,
+ "old_scan": [
+  "400_41",
+  "400_42",
+  "400_43",
+  "400_44",
+  "401_40",
+  "401_41",
+  "401_42",
+  "401_43",
+  "401_44",
+  "402_40",
+  "402_41",
+  "402_42",
+  "402_43",
+  "402_44",
+  "403_40",
+  "403_41",
+  "403_42",
+  "403_43",
+  "403_44",
+  "404_40",
+  "404_41",
+  "404_43",
+  "404_44"
+ ],
+ "no_scan": [],
+ "fetched_MB": 1282,
+ "began": 1798482800,
+ "ended": 1798483196,
+ "seconds": {
+  "scan": 165,
+  "roofer": 208,
+  "rest": 22
+ },
+ "files": {
+  "buildings.parquet": "c2015284c55c6bcc46e8b3b975e1ad9895a6e89bb446ea5e4986d58a1e32fffa",
+  "models.city.jsonl.gz": "0aa92842925158f6525334c9172c1420f4b2c84b404e32002cbf54b9d8e4ce73",
+  "sightline.json.gz": "beaa00663d17ecf100b2c8dbd962626a93c1e34fddaba8619b80b0ba885201cd"
+ }
+}

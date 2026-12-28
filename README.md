@@ -54,6 +54,9 @@ over a network. On one machine any number of runs can share it.
 `data/results/<chunk>/` has `models.city.jsonl.gz` (CityJSON, LoD 2.2), `buildings.parquet` (a row for each building), `sightline.json.gz` and
 `chunk.json` (counts, times and checksums). `finish` makes `data/dist` from them: `sightline/*.bin`, `buildings.parquet` and `cityjson.tar`.
 
+The finished chunks are kept in git; the rest of `data` is not. They are made with EUBUCCO's outlines, so the data in `data/results` is under
+ODbL 1.0 (share-alike), with the sources named below.
+
 The `status` of a building:
 
 | | |

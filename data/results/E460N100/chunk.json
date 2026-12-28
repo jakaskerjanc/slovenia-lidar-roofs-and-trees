@@ -1,0 +1,31 @@
+{
+ "chunk": "E460N100",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "eb3385722b5014f2"
+ },
+ "buildings": 21606,
+ "status": {
+  "failed": 86,
+  "measured": 18918,
+  "not on scan": 1458,
+  "uncertain": 1144
+ },
+ "without_outline": 703,
+ "old_scan": [],
+ "no_scan": [],
+ "fetched_MB": 4019,
+ "began": 1798479054,
+ "ended": 1798482640,
+ "seconds": {
+  "scan": 255,
+  "roofer": 3289,
+  "rest": 41
+ },
+ "files": {
+  "buildings.parquet": "10818ed7e7654d1789101146cdf84e9ebbc2c2b4b8fc9da19794c0999cd1daf9",
+  "models.city.jsonl.gz": "49cda77c12d2c9fb10bb9de0e256fab1b50f435c0a48d640638c9e57d2ccd189",
+  "sightline.json.gz": "e372bcfd2f6efec0ed63566944c7564dc17c35a1e64ac985781dbd32d64de257"
+ }
+}

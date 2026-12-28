@@ -1,0 +1,31 @@
+{
+ "chunk": "E420N90",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "87a8aa403f0a6d9d"
+ },
+ "buildings": 354,
+ "status": {
+  "failed": 1,
+  "measured": 283,
+  "not on scan": 57,
+  "uncertain": 13
+ },
+ "without_outline": 10,
+ "old_scan": [],
+ "no_scan": [],
+ "fetched_MB": 1627,
+ "began": 1798482692,
+ "ended": 1798482903,
+ "seconds": {
+  "scan": 172,
+  "roofer": 35,
+  "rest": 4
+ },
+ "files": {
+  "buildings.parquet": "2609bc66099272a76c4c251d536dae6697d6bc97fdc22fbb19a5d50e289e607d",
+  "models.city.jsonl.gz": "c25fa7fbd298fa0bfcaf12c6136b013ee2fc0bfcfb09f7dbf279f55121d8e503",
+  "sightline.json.gz": "c2f88b89c8594f2c130009713c89f6652c4f8e878411753a72822399e47fb58f"
+ }
+}

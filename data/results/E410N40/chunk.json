@@ -1,0 +1,53 @@
+{
+ "chunk": "E410N40",
+ "stamp": {
+  "pipeline": 1,
+  "roofer": "roofer 1.1.0-beta.2 (4c7e18312c4eb90ad31be1b8e523726ba646b333)",
+  "outlines": "06a17a29a1422b56"
+ },
+ "buildings": 1448,
+ "status": {
+  "failed": 3,
+  "measured": 972,
+  "not on scan": 433,
+  "uncertain": 40
+ },
+ "without_outline": 13,
+ "old_scan": [
+  "410_40",
+  "410_41",
+  "410_42",
+  "410_43",
+  "410_44",
+  "411_40",
+  "411_41",
+  "411_42",
+  "411_43",
+  "412_40",
+  "412_41",
+  "412_42",
+  "412_43",
+  "412_44",
+  "413_40",
+  "413_42",
+  "413_43",
+  "413_44",
+  "414_40",
+  "414_43",
+  "414_44"
+ ],
+ "no_scan": [],
+ "fetched_MB": 774,
+ "began": 1798483196,
+ "ended": 1798483341,
+ "seconds": {
+  "scan": 98,
+  "roofer": 41,
+  "rest": 6
+ },
+ "files": {
+  "buildings.parquet": "1434e30e867d3cd3d52e72cd9e199451ba181256dd2b46fa61df4b4d98fcbf3a",
+  "models.city.jsonl.gz": "f6d15e0975e62638ed75e5541fc94a1616120bdda4f3cddb0a84172a6cfdb48c",
+  "sightline.json.gz": "c7d5979c8300bb2c539448359be3cf8df16a038039ae5eb906c0d14252226bc3"
+ }
+}
