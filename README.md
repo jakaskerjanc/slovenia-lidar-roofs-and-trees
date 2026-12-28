@@ -44,6 +44,27 @@ Needs [uv](https://docs.astral.sh/uv/). Then the same commands, as `uv run pytho
 To move a run that has begun, copy `data/plan` and `data/results`; `run` skips what is there. Do not let two machines share one data folder
 over a network. On one machine any number of runs can share it.
 
+If the machines see a common folder, such as a network drive, copy `data/plan` to it and use `roofs run --share <folder> --part 1/3`: the plan is
+taken from there, chunks that are done there are skipped, and results are put there. The work itself stays on each machine's own disk.
+`roofs collect <folder>/results` takes such results over, those that are missing here or newer.
+
+## On Azure
+
+`azure.sh` runs many parts at the same time on Azure Container Apps, each in a container with 1 core and 2 GB. It needs `az` (signed in), `jq`
+and `curl` here, and a Container Apps environment that exists already: a student subscription may have only one. The one used is named at
+the top of the script, with the other settings.
+
+    ./azure.sh create      # storage and job; uploads the plan and the results so far, about 5 minutes
+    ./azure.sh start       # 50 runs, each with its own part; `start 3 E560N175 ...` for a trial
+    ./azure.sh status      # what runs, what is done, what failed
+    ./azure.sh fetch       # copy new results to data/results and check them; also while it runs
+    ./azure.sh stop        # finished chunks stay; `start` goes on with the rest
+    ./azure.sh delete      # remove it all, so that it costs nothing more
+
+A run that breaks off is tried twice more by Azure. After that, or for chunks that failed, use `start` again when all runs have ended.
+The container comes from `ghcr.io/jakaskerjanc/slovenia-roofs`. GitHub tests and publishes it when the code changes: `latest` is `main`, and
+each branch has a tag of its own, to be used with `ROOFS_IMAGE=... ./azure.sh create`.
+
 ## When something goes wrong
 
 - **It was stopped or lost the network**: run the same command again. Scan squares that were fetched are kept.
@@ -56,8 +77,13 @@ over a network. On one machine any number of runs can share it.
 `data/results/<chunk>/` has `models.city.jsonl.gz` (CityJSON, LoD 2.2), `buildings.parquet` (a row for each building), `sightline.json.gz` and
 `chunk.json` (counts, times and checksums). `finish` makes `data/dist` from them: `sightline/*.bin`, `buildings.parquet` and `cityjson.tar`.
 
-The finished chunks are kept in git; the rest of `data` is not. They are made with EUBUCCO's outlines, so the data in `data/results` is under
-ODbL 1.0 (share-alike), with the sources named below.
+The results are published as [GitHub Releases](https://github.com/jakaskerjanc/slovenia-roofs/releases), as the whole country would be over 1 GB in git:
+
+    ./release.sh                        # check, finish and publish as results-<today>; needs `gh`, signed in, and `jq`
+    ./release.sh results-2026-12-28     # the same, or new files for a release that exists
+
+To go on from a release, unpack its `chunks.tar` in `data/results`. Only the first 40 chunks are in git, for the demo page. All are made with
+EUBUCCO's outlines, so the data is under ODbL 1.0 (share-alike), with the sources named below.
 
 The `status` of a building:
 

@@ -42,6 +42,21 @@ class Cube:
     points: int
 
 
+class Cloud:
+    """Points of a square with their classes. They stay in pieces and as the whole numbers of the scan file, and are turned into metres
+    one piece at a time: a dense square has over 25 million points, and must fit in 2 GB several times over."""
+
+    def __init__(self, header):
+        self.scales, self.offsets, self.parts = header.scales, header.offsets, []
+
+    def __len__(self):
+        return sum(len(c) for _, c in self.parts)
+
+    def pieces(self):
+        for whole, cls in self.parts:
+            yield whole * self.scales + self.offsets, cls
+
+
 class Remote:
     """A file read in parts, with the bytes fetched so far."""
 
@@ -144,7 +159,7 @@ def thin(xyz: np.ndarray) -> np.ndarray:
 
 
 def fetch(square: str, source: list | None, boxes: np.ndarray, corner, workers=8):
-    """Ground and building points in the boxes, their classes, a thin sample of the building points of the whole square, which shows
+    """The cloud of ground and building points in the boxes, a thin sample of the building points of the whole square, which shows
     buildings that have no outline, and numbers about the fetch. None if there is no scan of the square."""
     if path := by_hand(square):
         return read_local(path, boxes, corner)
@@ -164,51 +179,54 @@ def fetch(square: str, source: list | None, boxes: np.ndarray, corner, workers=8
         body = b"".join(data[c.offset - run[0].offset:][:c.size] for c in run)
         raw = np.zeros(sum(c.points for c in run) * header.point_format.size, np.uint8)
         lazrs.decompress_points_with_chunk_table(body, packed, raw, [(c.points, c.size) for c in run])
-        return useful(laspy.PackedPointRecord.from_buffer(raw, header.point_format), header)
+        return useful(laspy.PackedPointRecord.from_buffer(raw, header.point_format))
+
+    cloud = Cloud(header)
 
     def load(run: list[Cube]):
-        return around(*points(run), boxes, corner)
+        return around(cloud, *points(run), boxes, corner)
 
     with ThreadPoolExecutor(workers) as pool:
-        parts = list(pool.map(load, runs(chosen)))
+        cloud.parts = list(pool.map(load, runs(chosen)))
     # The coarsest cube covers everything.
     whole, kind = points([max(every, key=lambda c: c.width)])
-    return joined(parts, whole[kind == BUILDING], {"survey": survey, "file_bytes": size, "fetched_bytes": remote.fetched})
+    sample = whole[kind == BUILDING] * header.scales + header.offsets
+    return cloud, thin(sample), {"survey": survey, "file_bytes": size, "fetched_bytes": remote.fetched, "points": len(cloud)}
 
 
 def read_local(path: Path, boxes: np.ndarray, corner):
-    parts, sample = [], []
+    sample = []
     with laspy.open(path) as f:
+        cloud = Cloud(f.header)
         for p in f.chunk_iterator(2_000_000):
-            xyz, cls = useful(p, f.header)
-            parts.append(around(xyz, cls, boxes, corner))
-            sample.append(thin(xyz[cls == BUILDING]))
-    return joined(parts, np.concatenate(sample), {"survey": f"file {path.name}", "file_bytes": path.stat().st_size, "fetched_bytes": 0})
+            whole, cls = useful(p)
+            cloud.parts.append(around(cloud, whole, cls, boxes, corner))
+            sample.append(thin(whole[cls == BUILDING] * cloud.scales + cloud.offsets))
+    return cloud, thin(np.concatenate(sample)), {"survey": f"file {path.name}", "file_bytes": path.stat().st_size, "fetched_bytes": 0, "points": len(cloud)}
 
 
-def useful(p, header) -> tuple[np.ndarray, np.ndarray]:
+def useful(p) -> tuple[np.ndarray, np.ndarray]:
+    """Ground and building points, in the whole numbers of the file, and their classes."""
     cls = np.asarray(p["classification"])
     keep = (cls == GROUND) | (cls == BUILDING)
-    return np.stack([np.asarray(p[a])[keep] * header.scales[i] + header.offsets[i] for i, a in enumerate("XYZ")], 1), cls[keep]
+    return np.stack([np.asarray(p[a])[keep] for a in "XYZ"], 1), cls[keep]
 
 
-def around(xyz, cls, boxes, corner):
-    near = in_boxes(xyz[:, 0], xyz[:, 1], boxes, corner)
-    return xyz[near], cls[near]
+def around(cloud: Cloud, whole, cls, boxes, corner):
+    x, y = (whole[:, i] * cloud.scales[i] + cloud.offsets[i] for i in (0, 1))
+    near = in_boxes(x, y, boxes, corner)
+    return whole[near], cls[near]
 
 
-def joined(parts, sample, numbers):
-    xyz = np.concatenate([p for p, _ in parts]) if parts else np.zeros((0, 3))
-    cls = np.concatenate([c for _, c in parts]) if parts else np.zeros(0, np.uint8)
-    return xyz, cls, thin(sample), numbers | {"points": len(xyz)}
-
-
-def write(path, xyz: np.ndarray, cls: np.ndarray):
+def write(path, cloud: Cloud):
     header = laspy.LasHeader(point_format=6, version="1.4")
-    header.scales, header.offsets = [0.001] * 3, np.floor(xyz.min(0)) if len(xyz) else [0, 0, 0]
-    las = laspy.LasData(header)
-    las.x, las.y, las.z = xyz.T
-    las.classification = cls
-    las.return_number[:] = 1
-    las.number_of_returns[:] = 1
-    las.write(str(path))
+    lowest = [xyz.min(0) for xyz, _ in cloud.pieces() if len(xyz)]
+    header.scales, header.offsets = np.array([0.001] * 3), np.floor(np.min(lowest, 0)) if lowest else np.zeros(3)
+    with laspy.open(str(path), mode="w", header=header) as f:
+        for xyz, cls in cloud.pieces():
+            points = laspy.ScaleAwarePointRecord.zeros(len(xyz), header=header)
+            points.x, points.y, points.z = xyz.T
+            points.classification = cls
+            points.return_number[:] = 1
+            points.number_of_returns[:] = 1
+            f.write_points(points)

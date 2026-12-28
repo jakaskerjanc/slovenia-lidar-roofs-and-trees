@@ -10,8 +10,9 @@ import time
 import traceback
 from collections import Counter
 from contextlib import contextmanager
+from pathlib import Path
 
-from . import build, roofer
+from . import build, roofer, share as shared
 from .get import sha256
 from .places import DATA, FAILED, PLAN, RESULTS, WORK, chunk_corner, write_whole
 from .plan import plan
@@ -35,8 +36,8 @@ def lock(chunk: str):
         yield True
 
 
-def result(chunk: str) -> dict | None:
-    f = RESULTS / chunk / "chunk.json"
+def result(chunk: str, results: Path | None = None) -> dict | None:
+    f = (results or RESULTS) / chunk / "chunk.json"
     return json.loads(f.read_text()) if f.exists() else None
 
 
@@ -66,11 +67,11 @@ def choose(names: list[str], part: str | None) -> list[str]:
     return names or list(chunks)
 
 
-def to_do(names: list[str], again=False, better=False) -> list[str]:
+def to_do(names: list[str], again=False, better=False, results: Path | None = None) -> list[str]:
     """Chunks without a result. With `again` also those that are out of date, with `better` those for which a scan has come since."""
     chunks, version, out = plan()["chunks"], roofer.version(), []
     for c in names:
-        r = result(c)
+        r = result(c, results)
         if r is None or again and r["stamp"] != build.stamp(c, chunks[c], version) or better and improved(r):
             out.append(c)
     return out
@@ -81,38 +82,50 @@ def improved(r: dict) -> bool:
     return any(by_hand(s) or sources.get(s, [OLD])[0] != OLD for s in r["old_scan"] + r["no_scan"])
 
 
-def work_through(todo: list[str], jobs: int):
+def work_through(todo: list[str], jobs: int, share: Path | None = None):
+    """Does the chunks one after another. With a share, results and reasons of failures go there too."""
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     chunks, version = plan()["chunks"], roofer.version()
-    before, failed, in_a_row = {c: result(c) for c in todo}, 0, 0
+    results, reasons = (share / "results", share / "failed") if share else (RESULTS, FAILED)
+    if share:
+        # What broke off an earlier try comes last, so that it does not keep the others from being done.
+        todo = sorted(todo, key=lambda c: (reasons / f"{c}.txt").exists())
+    before, failed, in_a_row = {c: result(c, results) for c in todo}, 0, 0
     for k, c in enumerate(todo, 1):
         with lock(c) as ours:
             # Another process may be on it, or have done it since the list was made.
-            if not ours or result(c) != before[c]:
+            if not ours or result(c, results) != before[c]:
                 continue
             if shutil.disk_usage(DATA).free < LEAST_ROOM:
                 raise SystemExit(f"Less than {LEAST_ROOM / 1e9:.0f} GB free in {DATA}, so this stops here. What is done stays.")
             say = lambda text: print(f"{time.strftime('%H:%M:%S')} {c} {text}", flush=True)
             say(f"starting, {k} of {len(todo)}: {chunks[c]['buildings']} buildings, about {chunks[c]['download_MB']} MB")
             try:
-                build.build(c, chunks[c], version, jobs, say)
+                if share:
+                    # A machine that is killed cannot say so afterwards.
+                    write_whole(reasons / f"{c}.txt", "Started and not ended: in work, or the machine was stopped or ran out of memory.\n")
+                # A result that is only here could not be copied the last time.
+                if not (share and before[c] is None and (r := result(c)) and r["stamp"] == build.stamp(c, chunks[c], version)):
+                    build.build(c, chunks[c], version, jobs, say)
+                if share:
+                    shared.put(RESULTS / c, results)
             except Exception:
                 failed, in_a_row = failed + 1, in_a_row + 1
-                write_whole(FAILED / f"{c}.txt", traceback.format_exc())
-                say(f"FAILED, see {FAILED / c}.txt: {traceback.format_exc().splitlines()[-1][:300]}")
+                write_whole(reasons / f"{c}.txt", traceback.format_exc())
+                say(f"FAILED, see {reasons / c}.txt: {traceback.format_exc().splitlines()[-1][:300]}")
                 if in_a_row == IN_A_ROW:
                     raise SystemExit(f"{IN_A_ROW} chunks in a row failed, so something is wrong here and this stops. What is done stays.")
             else:
                 in_a_row = 0
-                (FAILED / f"{c}.txt").unlink(missing_ok=True)
+                (reasons / f"{c}.txt").unlink(missing_ok=True)
     if failed:
         raise SystemExit(f"{failed} chunks failed. Run the same command again to try them once more.")
 
 
-def run(todo: list[str], workers: int, jobs: int):
+def run(todo: list[str], workers: int, jobs: int, share: Path | None = None):
     if workers == 1:
-        return work_through(todo, jobs)
-    group = [multiprocessing.get_context("spawn").Process(target=work_through, args=(todo, jobs)) for _ in range(workers)]
+        return work_through(todo, jobs, share)
+    group = [multiprocessing.get_context("spawn").Process(target=work_through, args=(todo, jobs, share)) for _ in range(workers)]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         for p in group:
@@ -161,6 +174,18 @@ def status(names: list[str]):
     for title, some in (("in work", busy), ("failed", failed), ("out of date (run --again)", old), ("with a better scan now (run --better)", [c for c, r in done.items() if improved(r)])):
         if some:
             print(f"{title}: {' '.join(some)}")
+
+
+def collect(source: Path) -> list[str]:
+    """Takes over results from a folder: those that are missing here, or were made later than ours."""
+    taken = []
+    for c in plan()["chunks"]:
+        theirs, ours = result(c, source), result(c)
+        if theirs and (ours is None or theirs.get("ended", 0) > ours.get("ended", 0)):
+            shared.put(source / c, RESULTS)
+            taken.append(c)
+    print(f"{len(taken)} chunks taken from {source}")
+    return taken
 
 
 def check(names: list[str]):
