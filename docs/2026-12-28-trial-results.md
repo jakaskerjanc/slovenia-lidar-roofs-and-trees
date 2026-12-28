@@ -7,7 +7,7 @@ Repeat with the code of the git tag `trial`: `python -m roofs.trial` and `python
 
 | Limit | Result | |
 |---|---|---|
-| 90% of buildings with an outline on the scan get a model | 5,944 of 5,945 | passed |
+| 90% of buildings with an outline on the scan get a model | 5,908 of 5,945 (99.4%) | passed |
 | 85% of models within 0.5 m of the scan, by Roofer's root mean square | 45% | **failed** |
 | Control within 0.2 m of the earlier models for 95% of buildings | top 97.4%, middle 96.5%, ground 98.1% | passed |
 
@@ -26,7 +26,7 @@ shows how well Roofer follows the scan, not how right the scan is. 207 outlines 
 | Squares | 4 | 4 | 4 | 4 | 1 |
 | Outlines | 2,262 | 1,802 | 1,005 | 548 | 916 |
 | On the scan | 2,039 | 1,634 | 938 | 479 | 855 |
-| Modelled, of those | 2,038 | 1,634 | 938 | 479 | 855 |
+| Modelled, of those | 2,018 | 1,625 | 935 | 477 | 853 |
 | Typical difference in height, middle building | 0.09 m | 0.07 m | 0.14 m | 0.11 m | 0.09 m |
 | Within 0.5 m by Roofer's root mean square | 57% | 26% | 52% | 70% | 33% |
 | Recorded height within 2 m of the model | 88% | 73% | 87% | 73% | 80% |
@@ -36,7 +36,7 @@ shows how well Roofer follows the scan, not how right the scan is. 207 outlines 
 ## What it says
 
 - **Outlines.** 588 (9%) have building points on less than half of them: underground, demolished, or not seen as a building in the scan.
-  Roofer skipped 484 of these and modelled 104, which need the mark "uncertain". 283 groups of building points have no outline.
+  66 of these have a model all the same, which needs the mark "uncertain". 283 groups of building points have no outline.
   The national file of above-ground outlines should help with the first; it has not been tried.
 - **Recorded heights** are over 3 m too low for 8.5% of the buildings compared, and over 3 m too high for 2.3%.
 - **Download.** Fetching parts saves little in towns (6 to 17%) and about half in the countryside. Squares with under 25 buildings needed
@@ -51,6 +51,7 @@ shows how well Roofer follows the scan, not how right the scan is. 207 outlines 
 - One outline with a spike 8 mm wide made Roofer drop all 1,148 buildings of a square and still report success. Outlines are now
   rounded to whole centimetres, and a run stops if any building is missing. A national run should instead set such a square aside and go on.
 - Roofer also calls skipped buildings a success; the report does not.
+- Corrected afterwards: the report at first counted 74 models without any roof surface, 36 of them on the scan, as models.
 
 ## Before a national run
 

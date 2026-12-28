@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from pyproj import Transformer
-from scipy.ndimage import binary_erosion, find_objects, label, maximum_filter, minimum_filter
+from scipy.ndimage import binary_dilation, binary_erosion, find_objects, label, maximum_filter, minimum_filter
 
 VERSION = 1
 ZOOM, UNITS = 14, 16384
@@ -92,14 +92,15 @@ def drawn(grids: Path, outline, faces):
 
 
 def fit(grids: Path, outline, faces):
-    """The typical (median) distance in height between the model and the scan, and the share of the roof within half a metre. Without
-    the outer metre, where a step sideways looks like an error in height. None if the scan has too little."""
+    """The typical (median) distance in height between the model and the scan, without the outer metre, where a step sideways looks like
+    an error in height, and the height of the highest thing in the scan. None if the scan has too little."""
     _, _, scan, model = drawn(grids, outline, faces)
+    near = np.sort(scan[binary_dilation(~np.isnan(model), iterations=2) & ~np.isnan(scan)])
     inside = binary_erosion(~np.isnan(model), iterations=2) & ~np.isnan(scan)
     if inside.sum() < 12:
         return None
-    off = np.abs(scan - model)[inside]
-    return float(np.median(off)), float((off <= 0.5).mean())
+    # Not the very highest, which may be a bird or a wire.
+    return float(np.median(np.abs(scan - model)[inside])), float(near[-4])
 
 
 def errors(grids: Path, outline, faces):

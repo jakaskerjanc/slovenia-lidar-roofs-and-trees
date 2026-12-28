@@ -59,11 +59,12 @@ The `status` of a building:
 | | |
 |---|---|
 | `measured` | the model typically lies within 0.5 m of the scan |
-| `uncertain` | there is a model, but it fits badly, is a plain block, or could not be measured |
+| `uncertain` | there is a model, but it fits badly, is a plain block, rises over 2 m above the scan, or could not be measured |
 | `failed` | the building is in the scan, but Roofer could not model it |
 | `not on scan` | the outline has building points on less than half of it: underground, gone, or not recognised in the scan |
 | `no scan` | nothing to work with |
 
+`height` is the top of the model above the ground, `scan_height` the top of anything in the scan there, such as a church tower the model lacks.
 `scan` says which survey was used. `LSS_2011-2015` is the old one, used for about a tenth of the country that the open copy of the new scan lacks.
 To replace it, put the GKOT file of a square from GURS in `data/scan` and use `run --better`.
 

@@ -24,6 +24,7 @@ VERSION = 1
 CELL = pack.CELL
 ON_SCAN = 0.5   # an outline with building points on less than half of it is taken not to lie on a building
 GOOD_FIT = 0.5  # metres, median
+TOO_HIGH = 2.0  # metres of the model above everything in the scan
 MODELLED = ("measured", "uncertain")
 HEAD = {"type": "CityJSON", "version": "2.0", "CityObjects": {}, "vertices": [], "metadata": {"referenceSystem": "https://www.opengis.net/def/crs/EPSG/0/3794"}}
 
@@ -103,16 +104,19 @@ def measure(job):
     rows, models, packed = [], [], []
     for b in buildings:
         row = {"id": b.id, "record": b.record, "square": b.square, "scan": survey, "area": round(b.poly.area, 1), "covered": round(covered(b.poly, grids), 3),
-               "recorded_height": b.height, "height": None, "ground": None, "fit": None, "problem": None}
+               "recorded_height": b.height, "height": None, "scan_height": None, "ground": None, "fit": None, "problem": None}
         feature = saved["made"].get(b.id)
         about = feature["CityObjects"][b.id].get("attributes", {}) if feature else {}
         outline, faces = pack.faces_of(feature, roofer.SCALE, origin) if feature else ([], [])
         # Roofer also calls the ones it skipped a success.
         if about.get("rf_success") and about.get("rf_extrusion_mode") != "skip" and outline and faces:
-            fit = pack.fit(grids, outline, faces)
-            sure = row["covered"] >= ON_SCAN and about["rf_extrusion_mode"] == "standard" and fit is not None and fit[0] <= GOOD_FIT
-            row |= {"status": "measured" if sure else "uncertain", "ground": round(about["rf_h_ground"], 2), "fit": fit and round(fit[0], 3),
-                    "height": round(about["rf_h_roof_max"] - about["rf_h_ground"], 2)}
+            fit, ground = pack.fit(grids, outline, faces), about["rf_h_ground"]
+            # Roofer's own figure for the top is missing for some and metres off for others.
+            top = max(r[:, 2].max() for f in faces for r in f)
+            sure = (row["covered"] >= ON_SCAN and about["rf_extrusion_mode"] == "standard" and fit is not None and fit[0] <= GOOD_FIT
+                    and top <= fit[1] + TOO_HIGH)
+            row |= {"status": "measured" if sure else "uncertain", "ground": round(ground, 2), "height": round(top - ground, 2)}
+            row |= {"fit": round(fit[0], 3), "scan_height": round(fit[1] - ground, 2)} if fit else {}
             about |= {"roofs_status": row["status"], "roofs_scan": survey, "roofs_fit": row["fit"]}
             models.append(json.dumps(feature, separators=(",", ":"), sort_keys=True))
             off, extras = pack.errors(grids, outline, faces)
@@ -121,14 +125,14 @@ def measure(job):
         elif survey is None:
             row["status"] = "no scan"
         elif b.id in saved["bad"] or row["covered"] >= ON_SCAN:
-            row |= {"status": "failed", "problem": saved["bad"].get(b.id, "skipped by Roofer")}
+            row |= {"status": "failed", "problem": saved["bad"].get(b.id, "no roof from Roofer")}
         else:
             row["status"] = "not on scan"
         rows.append(row)
     return rows, models, packed
 
 
-SCHEMA = pa.schema([(n, pa.string()) for n in ("id", "record", "square", "scan", "status")] + [(n, pa.float64()) for n in ("area", "covered", "recorded_height", "height", "ground", "fit")]
+SCHEMA = pa.schema([(n, pa.string()) for n in ("id", "record", "square", "scan", "status")] + [(n, pa.float64()) for n in ("area", "covered", "recorded_height", "height", "scan_height", "ground", "fit")]
                    + [("problem", pa.string())])
 
 
@@ -185,6 +189,7 @@ def build(chunk: str, about: dict, version: str, jobs: int, say=print):
         "old_scan": [s for s, v in mine.items() if v["survey"] == scan.OLD], "no_scan": [s for s, v in mine.items() if v["survey"] is None],
         "fetched_MB": round(sum(s.get("fetched_bytes", 0) for s in scans.values()) / 1e6),
         # Of the last try only, if there were several.
+        "began": round(began), "ended": round(time.time()),
         "seconds": {"scan": round(sum(s["seconds"] for s in scans.values())), "roofer": round(modelled - fetched), "rest": round(time.time() - modelled)},
         "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(new.iterdir())}}, indent=1))
     # Only a finished chunk is ever in the results.

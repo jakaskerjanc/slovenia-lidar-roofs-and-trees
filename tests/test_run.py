@@ -1,3 +1,4 @@
+import gzip
 import json
 
 import numpy as np
@@ -98,13 +99,43 @@ def test_a_chunk_of_other_outlines_is_out_of_date_but_kept(folder, monkeypatch):
     assert run.to_do(["E400N100"]) == [] and run.to_do(["E400N100"], again=True) == ["E400N100"]
 
 
+def feature(name, top, **about):
+    """A block of 20 by 20 m on 300 m, as Roofer gives it."""
+    corners = [[50000, 30000], [70000, 30000], [70000, 50000], [50000, 50000]]
+    return {"type": "CityJSONFeature", "id": name, "vertices": [[x, y, 300000] for x, y in corners] + [[x, y, round(top * 1000)] for x, y in corners], "CityObjects": {
+        name: {"type": "Building", "attributes": {"rf_success": True, "rf_extrusion_mode": "standard", "rf_h_ground": 300.0, "rf_h_roof_max": None} | about,
+               "geometry": [{"type": "MultiSurface", "lod": "0", "boundaries": [[[0, 1, 2, 3]]]}]},
+        name + "-0": {"type": "BuildingPart", "geometry": [{"type": "Solid", "lod": "2.2", "boundaries": [[[[4, 5, 6, 7]]]],
+                                                            "semantics": {"surfaces": [{"type": "RoofSurface"}], "values": [[0]]}}]}}}
+
+
+def test_every_building_gets_a_status_also_when_roofer_leaves_figures_out(tmp_path):
+    grid = np.full((2000, 2000), np.nan, np.float32)
+    grid[1900:1940, 100:140] = 312.2
+    grid[1910:1914, 110:114] = 320  # a tower
+    pack.write_grid(tmp_path / "450_122.npz", grid)
+    here, away = shapely.box(450050, 122030, 450070, 122050), shapely.box(450500, 122500, 450520, 122520)
+    group = [Building(n, away if n == "gone" else here, "450_122", None, None) for n in ("good", "block", "high", "skipped", "bad", "gone")]
+    made = {"good": feature("good", 312), "block": feature("block", 312, rf_extrusion_mode="lod11_fallback"), "high": feature("high", 325),
+            "skipped": feature("skipped", 312, rf_extrusion_mode="skip"), "gone": feature("gone", 312, rf_extrusion_mode="skip")}
+    (tmp_path / "m.json.gz").write_bytes(gzip.compress(json.dumps({"made": made, "bad": {"bad": "feature not valid"}}).encode()))
+    rows, models, packed = build.measure((group, tmp_path / "m.json.gz", tmp_path, np.array([450000.0, 122000, 0]), "CLSS_2024"))
+    assert {r["id"]: r["status"] for r in rows} == {"good": "measured", "block": "uncertain", "high": "uncertain", "skipped": "failed", "bad": "failed", "gone": "not on scan"}
+    assert rows[0]["height"] == 12 and rows[0]["scan_height"] == pytest.approx(20) and rows[4]["problem"] == "feature not valid"
+    assert len(models) == len(packed) == 3
+
+
 def test_a_model_is_measured_against_the_scan(tmp_path):
     grid = np.full((2000, 2000), np.nan, np.float32)
     grid[1900:1940, 100:140] = 312.2  # 20 by 20 m, from 50 m east and 30 m north of the corner
     pack.write_grid(tmp_path / "450_122.npz", grid)
     ring = np.array([[450050, 122030, 312], [450070, 122030, 312], [450070, 122050, 312], [450050, 122050, 312]], float)
-    middle, share = pack.fit(tmp_path, [ring], [[ring]])
-    assert middle == pytest.approx(0.2, abs=0.01) and share == 1
+    middle, highest = pack.fit(tmp_path, [ring], [[ring]])
+    assert middle == pytest.approx(0.2, abs=0.01) and highest == pytest.approx(312.2)
     assert build.covered(shapely.box(450050, 122030, 450070, 122050), tmp_path) == 1
     assert build.covered(shapely.box(450050, 122030, 450090, 122050), tmp_path) == pytest.approx(0.5, abs=0.03)
     assert build.covered(shapely.box(450500, 122500, 450520, 122520), tmp_path) == 0
+
+
+def test_time_is_not_counted_twice_when_chunks_are_done_together():
+    assert run.time_spent([(100, 200), (150, 260), (120, 130), (400, 410)]) == 170

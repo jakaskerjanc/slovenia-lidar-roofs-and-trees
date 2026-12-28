@@ -126,6 +126,15 @@ def run(todo: list[str], workers: int, jobs: int):
         raise SystemExit(1)
 
 
+def time_spent(spans: list[tuple[int, int]]) -> int:
+    """Seconds in which at least one chunk was in work."""
+    total = last = 0
+    for began, ended in sorted(spans):
+        total += max(0, ended - max(began, last))
+        last = max(last, ended)
+    return total
+
+
 def status(names: list[str]):
     chunks, version = plan()["chunks"], roofer.version()
     done = {c: r for c in names if (r := result(c))}
@@ -143,11 +152,10 @@ def status(names: list[str]):
     print(f"chunks     {len(done)} of {len(names)} done, {len(busy)} in work, {len(failed)} failed")
     print(f"buildings  {made} of {total}" + "".join(f"\n             {k}: {v}" for k, v in count.most_common()))
     print(f"to fetch   about {sum(chunks[c]['download_MB'] for c in left) / 1e3:.0f} GB")
-    if done:
-        s = {k: sum(r["seconds"][k] for r in done.values()) for k in ("scan", "roofer", "rest")}
-        mb = max(sum(chunks[c]["download_MB"] for c in done), 1)
-        hours = (s["scan"] * sum(chunks[c]["download_MB"] for c in left) / mb + (s["roofer"] + s["rest"]) * (total - made) / max(made, 1)) / 3600
-        print(f"time left  about {hours:.0f} hours of one worker, at the pace so far")
+    if busy_for := time_spent([(r["began"], r["ended"]) for r in done.values() if "began" in r]):
+        # The download decides nearly everywhere, so time goes with it.
+        hours = busy_for * sum(chunks[c]["download_MB"] for c in left) / max(sum(chunks[c]["download_MB"] for c in done), 1) / 3600
+        print(f"time left  about {hours:.0f} hours at the pace so far")
     for title, some in (("in work", busy), ("failed", failed), ("out of date (run --again)", old), ("with a better scan now (run --better)", [c for c, r in done.items() if improved(r)])):
         if some:
             print(f"{title}: {' '.join(some)}")
