@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slovenia Roofs</title>
+<meta name="description" content="3D models of buildings in Slovenia with real roof shapes, made from the national laser scan">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23b5533c' d='M8 2 15 8H1z'/><path fill='%238a8378' d='M3 8h10v6H3z'/></svg>">
+<link rel="stylesheet" href="maplibre/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<main id="panel">
+  <h1>Slovenia Roofs</h1>
+  <p id="intro">Building models with real roof shapes, from the national laser scan. The ground is drawn flat. <span id="count"></span></p>
+  <label>Go to <select id="places"><option value="">Choose a place</option></select></label>
+  <label>Colour by
+    <select id="colour">
+      <option value="plain">Roof and wall</option>
+      <option value="status">Status</option>
+      <option value="fit">Fit to the scan</option>
+      <option value="height">Height</option>
+    </select>
+  </label>
+  <div id="legend"></div>
+  <div class="checks">
+    <label><input type="checkbox" id="aerial"> Aerial photo</label>
+    <label><input type="checkbox" id="models" checked> Models</label>
+  </div>
+  <p id="note" role="status"></p>
+</main>
+<aside id="card" hidden>
+  <button id="close" aria-label="Close">×</button>
+  <h2 id="title"></h2>
+  <dl id="facts"></dl>
+  <p id="links"></p>
+</aside>
+<script type="module" src="page.js"></script>
+</body>
+</html>

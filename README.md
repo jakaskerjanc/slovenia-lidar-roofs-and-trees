@@ -7,6 +7,8 @@ The country is cut into 912 chunks of 5 × 5 km. A chunk is done as a whole and 
 go on, and be spread over machines. How it works and why: [design](docs/2026-12-28-national-design.md). An earlier trial on 17 km²:
 [results](docs/2026-12-28-trial-results.md).
 
+See them on a map: [demo](https://jakaskerjanc.github.io/slovenia-roofs/).
+
 ## With Docker
 
 Needs Docker on Linux with an Intel or AMD processor, about 10 GB of free disk, and 4 GB of memory for each worker.
@@ -71,6 +73,13 @@ The `status` of a building:
 `scan` says which survey was used. `LSS_2011-2015` is the old one, used for about a tenth of the country that the open copy of the new scan lacks.
 To replace it, put the GKOT file of a square from GURS in `data/scan` and use `run --better`.
 
+## The demo page
+
+`uv run python -m roofs page` builds it in `build/page` from `site` and `data/results`; look at it with
+`python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, with all chunks that are in git then.
+It draws the ground flat, so each building stands at height 0. Clicking one shows its numbers and a link to the CityJSON of its chunk.
+The page keeps its own compact files, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON.
+
 ## Outlines from GURS
 
 EUBUCCO's outlines come with a share-alike licence. To use GURS's own file of above-ground outlines instead, download it by hand, put it in
@@ -80,4 +89,5 @@ the national file.**
 ## Sources
 
 Scan: Geodetska uprava Republike Slovenije, CLSS 2023–2025 and LSS 2011–2015, CC BY 4.0, from Flai's open copy.
+Demo page: [MapLibre](https://maplibre.org), map by OpenFreeMap from OpenStreetMap, aerial photo by Esri.
 Outlines: EUBUCCO v0.2, ODbL 1.0, from GURS and others; or GURS, CC BY 4.0. Models: [Roofer](https://github.com/3DBAG/roofer) v1.1.0-beta.2.
