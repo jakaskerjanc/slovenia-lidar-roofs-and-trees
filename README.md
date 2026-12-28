@@ -77,8 +77,13 @@ each branch has a tag of its own, to be used with `ROOFS_IMAGE=... ./azure.sh cr
 `data/results/<chunk>/` has `models.city.jsonl.gz` (CityJSON, LoD 2.2), `buildings.parquet` (a row for each building), `sightline.json.gz` and
 `chunk.json` (counts, times and checksums). `finish` makes `data/dist` from them: `sightline/*.bin`, `buildings.parquet` and `cityjson.tar`.
 
-The finished chunks are kept in git; the rest of `data` is not. They are made with EUBUCCO's outlines, so the data in `data/results` is under
-ODbL 1.0 (share-alike), with the sources named below.
+The results are published as [GitHub Releases](https://github.com/jakaskerjanc/slovenia-roofs/releases), as the whole country would be over 1 GB in git:
+
+    ./release.sh                        # check, finish and publish as results-<today>; needs `gh`, signed in, and `jq`
+    ./release.sh results-2026-12-28     # the same, or new files for a release that exists
+
+To go on from a release, unpack its `chunks.tar` in `data/results`. Only the first 40 chunks are in git, for the demo page. All are made with
+EUBUCCO's outlines, so the data is under ODbL 1.0 (share-alike), with the sources named below.
 
 The `status` of a building:
 

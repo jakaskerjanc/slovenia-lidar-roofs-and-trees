@@ -1,6 +1,6 @@
 .venv
+# Results go to GitHub Releases. The first 40 chunks were added before that, and stay for the demo page.
 /data/*
-!/data/results
 /build
 __pycache__/
 *.part
