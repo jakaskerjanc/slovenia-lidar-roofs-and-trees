@@ -101,7 +101,7 @@ function show(b) {
   }));
   const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href });
   $('links').replaceChildren(
-    link(`CityJSON of ${chunk.name} (${(chunk.bytes / 1e6).toFixed(1)} MB)`, `${REPO}/raw/main/data/results/${chunk.name}/models.city.jsonl.gz`),
+    link(`CityJSON: ${chunk.name} in cityjson.tar`, `${REPO}/releases`),
     Object.assign(link('Google Maps', `https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=20&center=${lat},${lon}`), { target: '_blank', rel: 'noopener' }));
 }
 $('close').onclick = () => show(null);

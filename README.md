@@ -79,11 +79,12 @@ each branch has a tag of its own, to be used with `ROOFS_IMAGE=... ./azure.sh cr
 
 The results are published as [GitHub Releases](https://github.com/jakaskerjanc/slovenia-roofs/releases), as the whole country would be over 1 GB in git:
 
-    ./release.sh                        # check, finish and publish as results-<today>; needs `gh`, signed in, and `jq`
-    ./release.sh results-2026-12-28     # the same, or new files for a release that exists
+    ./release.sh get        # bring the chunks of the newest release to data/results, to go on from
+    ./release.sh publish    # check, put together, publish as results-<today>, and build the demo page anew
 
-To go on from a release, unpack its `chunks.tar` in `data/results`. Only the first 40 chunks are in git, for the demo page. All are made with
-EUBUCCO's outlines, so the data is under ODbL 1.0 (share-alike), with the sources named below.
+Both need `gh`, signed in, and `publish` also `jq`. With a tag such as `results-2026-12-28`, `publish` puts new files in a release that exists. It
+refuses if the newest release has chunks that are not here. The results are made with EUBUCCO's outlines, so they are under ODbL 1.0
+(share-alike), with the sources named below.
 
 The `status` of a building:
 
@@ -102,8 +103,9 @@ To replace it, put the GKOT file of a square from GURS in `data/scan` and use `r
 ## The demo page
 
 `uv run python -m roofs page` builds it in `build/page` from `site` and `data/results`; look at it with
-`python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, with all chunks that are in git then.
-It draws the ground flat, so each building stands at height 0. Clicking one shows its numbers and a link to the CityJSON of its chunk.
+`python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, and so does `release.sh publish`,
+always with the chunks of the newest release.
+It draws the ground flat, so each building stands at height 0. Clicking one shows its numbers and where its CityJSON is.
 The page keeps its own compact files, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON.
 
 ## Outlines from GURS

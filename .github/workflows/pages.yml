@@ -20,10 +20,15 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # About 2 minutes for 200 chunks, and 10 for the whole country.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
+      # The models come from the newest release with results.
+      - run: ./release.sh get
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: uv run --frozen python -m roofs page
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

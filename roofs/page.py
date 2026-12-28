@@ -144,7 +144,7 @@ def read(chunk: str, out: Path) -> tuple[dict, list]:
     e, n = chunk_corner(chunk)
     size = CHUNK * 1000
     edge = [[round(v, 6) for v in TO_MAP.transform(x, y)] for x, y in ((e, n), (e + size, n), (e + size, n + size), (e, n + size), (e, n))]
-    about = {"name": chunk, "edge": edge, "status": dict(Counter(r["status"] for r in rows.values())), "bytes": (folder / "models.city.jsonl.gz").stat().st_size}
+    about = {"name": chunk, "edge": edge, "status": dict(Counter(r["status"] for r in rows.values()))}
     return about, [(s, lines, own, t, out) for s, (lines, own) in sorted(squares.items())]
 
 

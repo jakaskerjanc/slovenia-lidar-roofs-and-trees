@@ -1,5 +1,5 @@
 .venv
-# Results go to GitHub Releases. The first 40 chunks were added before that, and stay for the demo page.
+# Results go to GitHub Releases, see release.sh.
 /data/*
 /build
 __pycache__/
