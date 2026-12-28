@@ -43,7 +43,15 @@ download() {  # reads paths on the share, puts them in $1, many at a time
     while read -r path; do printf 'url = "https://%s.file.core.windows.net/roofs/%s?%s"\noutput = "%s/%s"\n' "$AZURE_STORAGE_ACCOUNT" "$path" "$pass" "$1" "$path"; done)
 }
 
-executions() { az containerapp job execution list -g "$GROUP" -n roofs --query "[].properties.status" -o tsv; }
+executions() {  # the state of each; Azure lists them in pages of 20, and `az containerapp` shows only the first
+  local next page
+  next="https://management.azure.com$(az containerapp job show -g "$GROUP" -n roofs --query id -o tsv)/executions?api-version=2024-03-01"
+  while [ -n "$next" ]; do
+    page=$(az rest --url "$next")
+    jq -r '.value[].properties.status' <<<"$page"
+    next=$(jq -r '.nextLink // empty' <<<"$page")
+  done
+}
 running() { executions | grep -c -E 'Running|Processing' || true; }
 
 create() {
