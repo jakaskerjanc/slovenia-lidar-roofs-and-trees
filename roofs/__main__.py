@@ -24,8 +24,13 @@ def main():
         if name == "status":
             c.add_argument("--left", action="store_true", help="print only the names of the chunks that are left")
     commands.add_parser("finish", help="put all results together")
+    commands.add_parser("page", help="build the demo page in build/page, from the results only")
     a = p.parse_args()
 
+    if a.command == "page":
+        # Needs a library that only the development setup has.
+        from . import page
+        return page.page(cores)
     from . import finish, get, plan, run
     if a.command == "get":
         get.get(not a.tools_only)
