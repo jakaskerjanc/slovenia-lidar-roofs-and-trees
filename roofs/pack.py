@@ -1,10 +1,8 @@
-"""Packs models into the roof files of Sightline, one per map tile of zoom 14. From scripts/ljubljana-roofs.py of Sightline, which
-also says how src/data/roofs.ts reads them. Also measures how far each model is from the scan."""
+"""Measures how far a model is from the scan, and packs models into the roof files of Sightline, one per map tile of zoom 14. From
+scripts/ljubljana-roofs.py of Sightline, which also says how src/data/roofs.ts reads them."""
 import gzip
-import json
 import math
-from collections import defaultdict
-from multiprocessing import Pool
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -20,26 +18,22 @@ LEAST_ERROR = 1.0
 UNMEASURED = 3.0
 # Parts of the scan that stand out of the model by this much more than the rest of the roof are kept apart, with their place.
 STANDS_OUT = 0.5
+TO_MAP = Transformer.from_crs(3794, 4326, always_xy=True)
 
 
-def read_models(path: Path):
-    """(outline rings, roof faces) of each building of one file, as arrays of east, north, height."""
-    with path.open() as lines:
-        head = json.loads(next(lines))["transform"]
-        for line in lines:
-            feature = json.loads(line)
-            points = np.array(feature["vertices"], float).reshape(-1, 3) * head["scale"] + head["translate"]
-            outline, faces = [], []
-            for thing in feature["CityObjects"].values():
-                for g in thing.get("geometry", []):
-                    if g["lod"] == "0":
-                        outline = [points[r] for r in g["boundaries"][0]]
-                    elif g["lod"] == "2.2":
-                        kinds = g["semantics"]["surfaces"]
-                        for shell, values in zip(g["boundaries"], g["semantics"]["values"]):
-                            faces += [[points[r] for r in rings] for rings, v in zip(shell, values) if kinds[v]["type"] == "RoofSurface"]
-            if outline and faces:
-                yield outline, faces
+def faces_of(feature: dict, scale, translate):
+    """The outline rings and the roof faces of a building, as arrays of east, north, height."""
+    points = np.array(feature["vertices"], float).reshape(-1, 3) * scale + translate
+    outline, faces = [], []
+    for thing in feature["CityObjects"].values():
+        for g in thing.get("geometry", []):
+            if g["lod"] == "0":
+                outline = [points[r] for r in g["boundaries"][0]]
+            elif g["lod"] == "2.2":
+                kinds = g["semantics"]["surfaces"]
+                for shell, values in zip(g["boundaries"], g["semantics"]["values"]):
+                    faces += [[points[r] for r in rings] for rings, v in zip(shell, values) if kinds[v]["type"] == "RoofSurface"]
+    return outline, faces
 
 
 def fill(rings, left: float, top: float, shape) -> np.ndarray:
@@ -51,18 +45,29 @@ def fill(rings, left: float, top: float, shape) -> np.ndarray:
     return np.asarray(picture)
 
 
+def write_grid(path: Path, grid: np.ndarray):
+    part = path.with_name("part." + path.name)
+    np.savez_compressed(part, grid)
+    part.replace(path)
+
+
+@lru_cache(8)
+def grid_of(path: Path) -> np.ndarray | None:
+    return np.load(path)["arr_0"] if path.exists() else None
+
+
 def scan_window(grids: Path, left: int, top: int, shape) -> np.ndarray:
     """Heights of buildings in the scan, NaN elsewhere. Left and top in metres, on whole cells."""
     out = np.full(shape, np.nan, np.float32)
     x0, y0, n = round(left / CELL), round(-top / CELL), round(1000 / CELL)
     for tx in range(x0 // n, (x0 + shape[1] - 1) // n + 1):
         for ty in range(y0 // n, (y0 + shape[0] - 1) // n + 1):
-            f = grids / f"{tx}_{-ty - 1}.npy"
-            if not f.exists():
+            grid = grid_of(grids / f"{tx}_{-ty - 1}.npz")
+            if grid is None:
                 continue
             a, b = max(x0, tx * n), min(x0 + shape[1], tx * n + n)
             c, d = max(y0, ty * n), min(y0 + shape[0], ty * n + n)
-            out[c - y0:d - y0, a - x0:b - x0] = np.load(f, mmap_mode="r")[c - ty * n:d - ty * n, a - tx * n:b - tx * n]
+            out[c - y0:d - y0, a - x0:b - x0] = grid[c - ty * n:d - ty * n, a - tx * n:b - tx * n]
     return out
 
 
@@ -123,35 +128,40 @@ def errors(grids: Path, outline, faces):
     return tuple(float(max(LEAST_ERROR, v)) for v in (down, up, over)), extras
 
 
-def models_of(job):
-    path, grids = job
-    out = []
-    to_map = Transformer.from_crs(3794, 4326, always_xy=True)
-    for outline, faces in read_models(path):
-        off, extras = errors(grids, outline, faces)
-        rings = [*outline, *(r for f in faces for r in f), *extras]
-        p = np.concatenate(rings)
-        lon, lat = to_map.transform(p[:, 0], p[:, 1])
-        s, n = np.sin(np.radians(lat)), 2**ZOOM * UNITS
-        x, y = (lon + 180) / 360 * n, (0.5 - np.log((1 + s) / (1 - s)) / (4 * math.pi)) * n
-        points = [tuple(q) for q in np.stack([x, y, p[:, 2] * 10], 1).round().astype(int).tolist()]
-        at = 0
+def on_map(outline, faces, extras, off):
+    """A building in the units of the map: outline, faces, extras, and its errors in decimetres. None if rounding leaves nothing."""
+    rings = [*outline, *(r for f in faces for r in f), *extras]
+    p = np.concatenate(rings)
+    lon, lat = TO_MAP.transform(p[:, 0], p[:, 1])
+    s, n = np.sin(np.radians(lat)), 2**ZOOM * UNITS
+    x, y = (lon + 180) / 360 * n, (0.5 - np.log((1 + s) / (1 - s)) / (4 * math.pi)) * n
+    points = np.stack([x, y, p[:, 2] * 10], 1).round().astype(int).tolist()
+    at = 0
 
-        def place(r):
-            """The next ring, without corners that rounding put in the same place."""
-            nonlocal at
-            at += len(r)
-            ring = points[at - len(r):at]
-            return [q for i, q in enumerate(ring) if q != ring[i - 1]]
+    def place(r):
+        """The next ring, without corners that rounding put in the same place."""
+        nonlocal at
+        at += len(r)
+        ring = points[at - len(r):at]
+        return [q for i, q in enumerate(ring) if q != ring[i - 1]]
 
-        flat = [r for r in map(place, outline) if len(r) > 2]
-        roofs = [[place(r) for r in f] for f in faces]
-        # Holes go with a face that has vanished.
-        roofs = [[r for r in f if len(r) > 2] for f in roofs if len(f[0]) > 2]
-        extras = [place(r) for r in extras]
-        if flat and roofs:
-            out.append((flat, roofs, extras, [round(v * 10) for v in off]))
-    return out
+    flat = [r for r in map(place, outline) if len(r) > 2]
+    roofs = [[place(r) for r in f] for f in faces]
+    # Holes go with a face that has vanished.
+    roofs = [[r for r in f if len(r) > 2] for f in roofs if len(f[0]) > 2]
+    extras = [place(r) for r in extras]
+    return (flat, roofs, extras, [round(v * 10) for v in off]) if flat and roofs else None
+
+
+def tiles_of(building):
+    """The map tiles a building lies in, each with what it gets: all of it where its middle is, elsewhere only the outline."""
+    outline, faces, extras, off = building
+    edge = np.array(outline[0])
+    home = tuple((edge[:, :2].mean(0) // UNITS).astype(int).tolist())
+    (x0, y0), (x1, y1) = (edge[:, :2].min(0) // UNITS).tolist(), (edge[:, :2].max(0) // UNITS).tolist()
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            yield (x, y), building if (x, y) == home else (outline, [], [], off)
 
 
 def varints(values) -> bytes:
@@ -166,6 +176,8 @@ def varints(values) -> bytes:
 
 def encode(tile, buildings) -> bytes:
     """`buildings` as (outline, faces, extras, errors), without faces where another tile has them. See the plan for the layout."""
+    # Neighbours next to each other in the file make smaller differences.
+    buildings = sorted(buildings, key=lambda b: (b[0][0][0][1] // 1024, b[0][0][0][0]))
     shape, points = [], []
     for outline, faces, extras, off in buildings:
         numbers, corner = {}, {}
@@ -177,11 +189,11 @@ def encode(tile, buildings) -> bytes:
         def ring(r):
             shape.append(len(r))
             for p in r:
-                shape.append(numbers.setdefault(p, len(numbers)))
+                shape.append(numbers.setdefault(tuple(p), len(numbers)))
 
         shape.extend([*off, len(outline), len(faces), len(extras)])
         for r in outline:
-            ring([corner.get(p[:2], p) for p in r])
+            ring([corner.get(tuple(p[:2]), p) for p in r])
         for rings in faces:
             shape.append(len(rings))
             for r in rings:
@@ -195,26 +207,3 @@ def encode(tile, buildings) -> bytes:
     body = varints(shape)
     raw = bytes([VERSION]) + varints([len(buildings), len(body)]) + body + b"".join(varints(steps[:, i].tolist()) for i in range(3))
     return gzip.compress(raw, 9, mtime=0)
-
-
-def pack(models: list[Path], grids: Path, out: Path) -> dict:
-    with Pool(4) as pool:
-        found = [b for part in pool.imap(models_of, [(m, grids) for m in models]) for b in part]
-    tiles = defaultdict(list)
-    for outline, faces, extras, off in found:
-        edge = np.array(outline[0])
-        home = tuple((edge[:, :2].mean(0) // UNITS).astype(int).tolist())
-        (x0, y0), (x1, y1) = (edge[:, :2].min(0) // UNITS).tolist(), (edge[:, :2].max(0) // UNITS).tolist()
-        for x in range(x0, x1 + 1):
-            for y in range(y0, y1 + 1):
-                tiles[x, y].append((outline, faces, extras, off) if (x, y) == home else (outline, [], [], off))
-    out.mkdir(parents=True, exist_ok=True)
-    size = []
-    for tile, buildings in sorted(tiles.items()):
-        # Neighbours next to each other in the file make smaller differences.
-        buildings.sort(key=lambda b: (b[0][0][0][1] // 1024, b[0][0][0][0]))
-        data = encode(tile, buildings)
-        (out / f"{tile[0]}-{tile[1]}.bin").write_bytes(data)
-        size.append(len(data))
-    off = np.array([b[3] for b in found]) / 10
-    return {"packed": len(found), "packed_bytes": sum(size), "below": np.percentile(off[:, 0], [50, 90]).tolist(), "above": np.percentile(off[:, 1], [50, 90]).tolist()}

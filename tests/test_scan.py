@@ -2,7 +2,8 @@ import numpy as np
 import shapely
 
 from roofs.outlines import apart
-from roofs.places import corner, square_at
+from roofs.places import chunk_corner, chunk_name, corner, square_at
+from roofs import scan
 from roofs.scan import Cube, in_boxes, runs, touching
 
 
@@ -37,3 +38,20 @@ def test_the_smaller_outline_keeps_what_two_share():
     a, b = apart([large, small])
     assert b.area == 16 and a.area == 92
     assert apart([large, large])[0] is None or apart([large, large])[1] is None
+
+
+def test_a_chunk_is_named_by_its_corner():
+    assert chunk_name(450, 122) == chunk_name(454, 124) == "E450N120"
+    assert chunk_corner("E375N45") == (375000, 45000)
+
+
+def test_a_file_put_there_by_hand_is_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(scan, "SCANS", tmp_path)
+    x = np.arange(450000.5, 450100, 1)
+    cloud = np.stack([x, np.full(100, 122050.0), np.full(100, 300.0)], 1)
+    scan.write(tmp_path / "GKOT_450_122.laz", cloud, np.full(100, scan.BUILDING, np.uint8))
+    assert scan.by_hand("50_122") is None and scan.by_hand("450_12") is None
+    xyz, cls, sample, numbers = scan.fetch("450_122", None, np.array([[450010.0, 122040, 450020, 122060]]), (450000, 122000))
+    assert 10 <= len(xyz) <= 12 and (cls == scan.BUILDING).all() and numbers["survey"] == "file GKOT_450_122.laz"
+    assert len(sample) == 20  # one in five metres, of the whole square
+    assert scan.fetch("451_122", None, np.zeros((1, 4)), (451000, 122000)) is None

@@ -3,7 +3,16 @@ name = "slovenia-roofs"
 version = "0.0.0"
 description = "Measured roofs of Slovenia's buildings, made from the national laser scan"
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy", "scipy", "pillow", "shapely", "pyproj", "laspy[lazrs]", "pyarrow"]
+dependencies = [
+    "numpy",
+    "scipy",
+    "pillow",
+    "shapely",
+    "pyproj",
+    "laspy[lazrs]",
+    "pyarrow",
+    "pyogrio>=0.13.0",
+]
 
 [dependency-groups]
 dev = ["pytest"]
