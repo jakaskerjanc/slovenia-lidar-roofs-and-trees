@@ -97,6 +97,9 @@ def roofer(square: str, buildings, clouds) -> float:
             for thing in feature["CityObjects"].values():
                 thing.get("attributes", {}).pop("rf_t_run", None)
             features[feature["id"]] = feature
+    # Roofer also ends with "success" when it has given up on a square.
+    if lost := {b.id for b in buildings} - features.keys():
+        sys.exit(f"Roofer left out {len(lost)} of {len(buildings)} buildings on {square}, such as {min(lost)}:\n{(done.stdout + done.stderr)[-3000:]}")
     target = BUILD / "models" / f"{square}.city.jsonl"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(json.dumps(x, separators=(",", ":"), sort_keys=True) for x in [head, *(features[k] for k in sorted(features))]) + "\n")

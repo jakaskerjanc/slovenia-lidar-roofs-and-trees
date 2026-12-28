@@ -66,9 +66,8 @@ def scan_window(grids: Path, left: int, top: int, shape) -> np.ndarray:
     return out
 
 
-def errors(grids: Path, outline, faces):
-    """How far the real roof may be below and above the model, how far the scan's highest point is above the model's, and the
-    places where the scan has more than the model, such as spires and chimneys, as squares with the height of their top."""
+def drawn(grids: Path, outline, faces):
+    """Left, top, and the heights of the scan and of the model on the same cells."""
     corners = np.concatenate(outline)
     left, top = math.floor(corners[:, 0].min()) - 2, math.ceil(corners[:, 1].max()) + 2
     shape = (int((top - corners[:, 1].min() + 2) / CELL) + 1, int((corners[:, 0].max() + 2 - left) / CELL) + 1)
@@ -84,6 +83,24 @@ def errors(grids: Path, outline, faces):
         # Never beyond the corners, however thin the face.
         plane = middle[2] + slope[2] + slope[0] * (east[cells] - middle[0]) + slope[1] * (north[cells] - middle[1])
         model[cells] = np.clip(plane, p[:, 2].min(), p[:, 2].max())
+    return left, top, scan, model
+
+
+def fit(grids: Path, outline, faces):
+    """The typical (median) distance in height between the model and the scan, and the share of the roof within half a metre. Without
+    the outer metre, where a step sideways looks like an error in height. None if the scan has too little."""
+    _, _, scan, model = drawn(grids, outline, faces)
+    inside = binary_erosion(~np.isnan(model), iterations=2) & ~np.isnan(scan)
+    if inside.sum() < 12:
+        return None
+    off = np.abs(scan - model)[inside]
+    return float(np.median(off)), float((off <= 0.5).mean())
+
+
+def errors(grids: Path, outline, faces):
+    """How far the real roof may be below and above the model, how far the scan's highest point is above the model's, and the
+    places where the scan has more than the model, such as spires and chimneys, as squares with the height of their top."""
+    left, top, scan, model = drawn(grids, outline, faces)
     inside = ~np.isnan(model) & ~np.isnan(scan)
     if inside.sum() < 12:
         return (UNMEASURED, UNMEASURED, UNMEASURED), []

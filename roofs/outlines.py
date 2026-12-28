@@ -35,7 +35,9 @@ def apart(polys: list, least=4.0) -> list:
     for i in order[::-1]:
         others = [polys[j] for j in tree.query(polys[i], predicate="intersects") if rank[j] < rank[i]]
         rest = shapely.difference(polys[i], shapely.union_all(others)) if others else polys[i]
-        pieces = [p for p in shapely.get_parts(rest) if p.geom_type == "Polygon"]
+        # Whole centimetres: a spike thinner than that is valid here but not once Roofer has simplified it, and one such outline
+        # makes Roofer drop its whole square.
+        pieces = [p for p in shapely.get_parts(shapely.set_precision(rest, 0.01)) if p.geom_type == "Polygon"]
         best = max(pieces, key=lambda p: p.area, default=None)
         out[i] = best if best is not None and best.area >= least else None
     return out
