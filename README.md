@@ -1,14 +1,79 @@
 # Slovenia Roofs
 
-Makes 3D models of buildings in Slovenia, with real roof shapes, from the national laser scan. Meant for Sightline first, and for anyone else later.
+Makes 3D models of all buildings in Slovenia, with real roof shapes, from the national laser scan. Meant for Sightline first, and for
+anyone else later.
 
-At the moment this is a trial on 17 km². The plan and its limits are in [docs/2026-12-28-trial-design.md](docs/2026-12-28-trial-design.md). Results: [trial results](docs/2026-12-28-trial-results.md).
+The country is cut into 912 chunks of 5 × 5 km. A chunk is done as a whole and gives one folder of results, so the work can stop,
+go on, and be spread over machines. How it works and why: [design](docs/2026-12-28-national-design.md). An earlier trial on 17 km²:
+[results](docs/2026-12-28-trial-results.md).
 
-    uv sync
-    uv run python -m roofs.trial          # fetch scans, build roofs; can stop and go on
-    uv run python -m roofs.report         # print the numbers
-    uv run pytest
+## With Docker
 
-It needs Roofer v1.1.0-beta.2 unpacked in `data/tools/roofer`, and the two EUBUCCO v0.2 files for Slovenia (`SI03`, `SI04`) in `data/outlines`.
+Needs Docker on Linux with an Intel or AMD processor, about 10 GB of free disk, and 4 GB of memory for each worker.
+Everything is kept in the folder `data`.
 
-Scan: Geodetska uprava Republike Slovenije, CLSS 2023–2025, CC BY 4.0, from Flai's open copy. Outlines in the trial: EUBUCCO v0.2, ODbL. Nothing made with them is published.
+    docker build -t slovenia-roofs .
+    mkdir -p data
+    alias roofs='docker run --rm -it --user $(id -u):$(id -g) -v $PWD/data:/data slovenia-roofs'
+
+    roofs get              # building outlines, 200 MB
+    roofs prepare          # cut the country into chunks, about 2 minutes; only once
+    roofs run --limit 3    # do three chunks
+    roofs run              # do all that are left
+    roofs status           # what is done, failed and left, and how long it may take
+    roofs finish           # put the results together in data/dist
+
+For a long run in the background, which also goes on after the machine restarts:
+
+    docker run -d --name roofs --restart on-failure:20 --user $(id -u):$(id -g) -v $PWD/data:/data slovenia-roofs run --workers 2
+    docker logs -f roofs
+    docker stop roofs      # safe at any time
+
+## Without Docker
+
+Needs [uv](https://docs.astral.sh/uv/). Then the same commands, as `uv run python -m roofs get` and so on. `uv run pytest` runs the tests.
+
+## On several machines
+
+1. Copy the folder `data/plan` (140 MB) to each machine, so that all have the same chunks. Nothing else is needed.
+2. Give each its part: `roofs run --part 1/3`, `--part 2/3`, `--part 3/3`. Or name chunks: `roofs run E450N120 E455N120`.
+3. Collect the results: `rsync -a other:slovenia-roofs/data/results/ data/results/`, then `roofs check`.
+
+To move a run that has begun, copy `data/plan` and `data/results`; `run` skips what is there. Do not let two machines share one data folder
+over a network. On one machine any number of runs can share it.
+
+## When something goes wrong
+
+- **It was stopped or lost the network**: run the same command again. Scan squares that were fetched are kept.
+- **A chunk failed**: the reason is in `data/failed`. The run goes on with the next chunk, and stops after three failures in a row.
+- **A building failed**: it is marked so in the results, and does not hold up the others.
+- **The outlines or the program changed**: `status` lists chunks that are out of date, `run --again` redoes them.
+
+## Results
+
+`data/results/<chunk>/` has `models.city.jsonl.gz` (CityJSON, LoD 2.2), `buildings.parquet` (a row for each building), `sightline.json.gz` and
+`chunk.json` (counts, times and checksums). `finish` makes `data/dist` from them: `sightline/*.bin`, `buildings.parquet` and `cityjson.tar`.
+
+The `status` of a building:
+
+| | |
+|---|---|
+| `measured` | the model typically lies within 0.5 m of the scan |
+| `uncertain` | there is a model, but it fits badly, is a plain block, or could not be measured |
+| `failed` | the building is in the scan, but Roofer could not model it |
+| `not on scan` | the outline has building points on less than half of it: underground, gone, or not recognised in the scan |
+| `no scan` | nothing to work with |
+
+`scan` says which survey was used. `LSS_2011-2015` is the old one, used for about a tenth of the country that the open copy of the new scan lacks.
+To replace it, put the GKOT file of a square from GURS in `data/scan` and use `run --better`.
+
+## Outlines from GURS
+
+EUBUCCO's outlines come with a share-alike licence. To use GURS's own file of above-ground outlines instead, download it by hand, put it in
+`data/outlines/gurs` before `prepare`, and use `prepare --outlines gurs`. **This has only been tried with a small extract from GURS, not with
+the national file.**
+
+## Sources
+
+Scan: Geodetska uprava Republike Slovenije, CLSS 2023–2025 and LSS 2011–2015, CC BY 4.0, from Flai's open copy.
+Outlines: EUBUCCO v0.2, ODbL 1.0, from GURS and others; or GURS, CC BY 4.0. Models: [Roofer](https://github.com/3DBAG/roofer) v1.1.0-beta.2.

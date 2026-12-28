@@ -1,7 +1,7 @@
 # Results of the trial
 
 28 December 2026. 17 squares, 6,533 outlines. Plan and pass limits: [trial design](2026-12-28-trial-design.md).
-Repeat with `python -m roofs.trial` and `python -m roofs.report ../ljubljana-driver`.
+Repeat with the code of the git tag `trial`: `python -m roofs.trial` and `python -m roofs.report ../ljubljana-driver`.
 
 ## Against the limits set beforehand
 
