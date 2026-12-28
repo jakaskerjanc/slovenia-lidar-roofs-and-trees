@@ -152,9 +152,11 @@ def status(names: list[str]):
     print(f"chunks     {len(done)} of {len(names)} done, {len(busy)} in work, {len(failed)} failed")
     print(f"buildings  {made} of {total}" + "".join(f"\n             {k}: {v}" for k, v in count.most_common()))
     print(f"to fetch   about {sum(chunks[c]['download_MB'] for c in left) / 1e3:.0f} GB")
-    if busy_for := time_spent([(r["began"], r["ended"]) for r in done.values() if "began" in r]):
+    timed = {c: r for c, r in done.items() if "began" in r}
+    if timed:
         # The download decides nearly everywhere, so time goes with it.
-        hours = busy_for * sum(chunks[c]["download_MB"] for c in left) / max(sum(chunks[c]["download_MB"] for c in done), 1) / 3600
+        pace = time_spent([(r["began"], r["ended"]) for r in timed.values()]) / max(sum(chunks[c]["download_MB"] for c in timed), 1)
+        hours = pace * sum(chunks[c]["download_MB"] for c in left) / 3600
         print(f"time left  about {hours:.0f} hours at the pace so far")
     for title, some in (("in work", busy), ("failed", failed), ("out of date (run --again)", old), ("with a better scan now (run --better)", [c for c, r in done.items() if improved(r)])):
         if some:

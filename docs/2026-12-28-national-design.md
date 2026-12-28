@@ -49,6 +49,16 @@ side by side.
 They are used, and marked in the results. GURS's site refuses scripts, so the new scan of these squares has to be downloaded by hand; `run --better`
 then redoes the chunks concerned.
 
+## First chunks
+
+Eight chunks with 4,542 buildings were done on 28 December 2026, in Docker with two workers. They were stopped twice on the way.
+
+- 3,729 measured, 195 uncertain, 21 failed, 597 not on the scan.
+- The Piran squares give the same 1,638 models as the trial; heights are within 1 cm for 99.9%.
+- 1.6 MB/s, and 3.1 GB fetched where the plan guessed 4.3. So the 1.7 TB guessed for the country is rather too much; all eight are at
+  the western border or in the old scan, so this is no firm figure. At that speed the country takes 10 to 13 days here.
+- Sightline's own reader reads the first 3,054 models from `finish` without errors.
+
 ## Not in here
 
 - Renting a server, publishing the results or the image: to be decided.
