@@ -86,7 +86,7 @@ status() {
   echo "runs:"; executions | sort | uniq -c
   echo "chunks on the share: $(names results | wc -l)"
   failed=$(names failed)
-  if [ -n "$failed" ]; then echo "failed (\`fetch\` brings the reasons):" $failed; fi
+  if [ -n "$failed" ]; then echo "in work, broken off or failed (\`fetch\` brings the reasons):" $failed; fi
 }
 
 fetch() {
@@ -112,7 +112,7 @@ fetch() {
   failed=$(names failed)
   if [ -n "$failed" ]; then
     sed 's|^|failed/|' <<<"$failed" | download "$into"
-    echo "The reasons of failures are in $into/failed"
+    echo "Chunks in work, broken off or failed: see $into/failed"
   fi
 }
 

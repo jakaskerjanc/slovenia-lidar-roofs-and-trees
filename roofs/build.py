@@ -34,14 +34,16 @@ def touched(box) -> set[str]:
     return {square_at(x * 1000, y * 1000) for x in range(int(w // 1000), int(e // 1000) + 1) for y in range(int(s // 1000), int(n // 1000) + 1)}
 
 
-def heights(square: str, xyz) -> np.ndarray:
+def heights(square: str, cloud: scan.Cloud) -> np.ndarray:
     """The highest building point in each cell, NaN where there is none. Row 0 is north."""
     e, n = corner(square)
     size = round(1000 / CELL)
-    c, r = np.floor((xyz[:, 0] - e) / CELL).astype(int), np.floor((n + 1000 - xyz[:, 1]) / CELL).astype(int)
-    ok = (c >= 0) & (c < size) & (r >= 0) & (r < size)
     out = np.full(size * size, -np.inf)
-    np.maximum.at(out, r[ok] * size + c[ok], xyz[ok, 2])
+    for xyz, cls in cloud.pieces():
+        xyz = xyz[cls == scan.BUILDING]
+        c, r = np.floor((xyz[:, 0] - e) / CELL).astype(int), np.floor((n + 1000 - xyz[:, 1]) / CELL).astype(int)
+        ok = (c >= 0) & (c < size) & (r >= 0) & (r < size)
+        np.maximum.at(out, r[ok] * size + c[ok], xyz[ok, 2])
     return np.where(np.isfinite(out), out, np.nan).reshape(size, size).astype(np.float32)
 
 
@@ -85,10 +87,10 @@ def fetch(squares: dict[str, np.ndarray], own: set[str], every, work: Path, say)
                 out[s] = {"survey": None, "seconds": 0}
                 say(f"{s}: there is no scan")
                 continue
-            xyz, cls, sample, numbers = got
-            if len(xyz):
-                scan.write(work / "clouds" / f"{s}.laz", xyz, cls)
-            pack.write_grid(work / "grids" / f"{s}.npz", heights(s, xyz[cls == scan.BUILDING]))
+            cloud, sample, numbers = got
+            if len(cloud):
+                scan.write(work / "clouds" / f"{s}.laz", cloud)
+            pack.write_grid(work / "grids" / f"{s}.npz", heights(s, cloud))
             if s in own:
                 numbers["without_outline"] = without_outline(sample, tree)
             write_whole(note, json.dumps(numbers | {"seconds": round(time.time() - began, 1)}))

@@ -18,11 +18,16 @@ and results copied here from the storage. How to use it is in the [README](../RE
   France, is shared; a mount named `roofs` is all that is added to it. Its limit is 100 cores.
 - Starting a job with other arguments replaces its containers. The mount cannot be named there, but is kept.
 - The container sees all cores of its host, hence `--jobs 1`. It also sees the host's free disk and not its own limit of 4 GB, so the check for free
-  disk does not help there. A chunk needs less than 2 GB by estimate: 36 squares, at 53 MB for the densest one.
+  disk does not help there. The clouds of a chunk take about a quarter
+  of what is fetched for it, so 2 to 3 GB for the largest, by estimate.
+
+- A dense square did not fit in 2 GB: 547_157 in Maribor has 25 million points and took 2.2 GB, so its chunk was killed at the same place three
+  times. Points are now kept as the whole numbers of the scan file and handled in pieces: 0.7 GB, with the same bytes as a result.
+- A container that is killed says nothing and starts with the same chunk again. So a note is put on the share when a chunk is begun, and a
+  chunk with such a note comes last.
 
 ## Tried
 
 Three small chunks (169 buildings) in three containers at once: 13 to 15 seconds each, about 10 MB/s. `fetch` brought them here whole.
-The densest square of Ljubljana, here with the limits of the container: at most 1.4 GB of memory for the scan, and 0.6 GB for Roofer, which took under 3 minutes for its 1,752 buildings.
 
-Not tried: a large chunk from start to end in a container, and 50 at once.
+Not tried: 50 at once.

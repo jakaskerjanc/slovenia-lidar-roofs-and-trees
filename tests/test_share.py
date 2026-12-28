@@ -118,3 +118,19 @@ def test_collecting_takes_what_is_missing_or_newer(places):
     give(run.RESULTS, "E405N100", ended=9, body="ours")
     assert run.collect(there / "results") == ["E400N100"]
     assert (run.RESULTS / "E405N100/models").read_text() == "ours" and run.result("E410N100") is None
+
+
+def test_a_chunk_that_killed_the_machine_is_told_and_comes_last_the_next_time(places, monkeypatch):
+    here, there = places
+
+    def killed(chunk, *_):
+        raise KeyboardInterrupt  # not an error of the chunk, so nothing is written afterwards
+
+    monkeypatch.setattr(run.build, "build", killed)
+    with pytest.raises(KeyboardInterrupt):
+        run.work_through(["E400N100", "E405N100"], 1, there)
+    assert "not ended" in (there / "failed/E400N100.txt").read_text()
+    built = []
+    monkeypatch.setattr(run.build, "build", lambda chunk, *_: (built.append(chunk), give(run.RESULTS, chunk)))
+    run.work_through(["E400N100", "E405N100"], 1, there)
+    assert built == ["E405N100", "E400N100"] and not list((there / "failed").iterdir())

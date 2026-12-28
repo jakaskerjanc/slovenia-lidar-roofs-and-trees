@@ -87,6 +87,9 @@ def work_through(todo: list[str], jobs: int, share: Path | None = None):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     chunks, version = plan()["chunks"], roofer.version()
     results, reasons = (share / "results", share / "failed") if share else (RESULTS, FAILED)
+    if share:
+        # What broke off an earlier try comes last, so that it does not keep the others from being done.
+        todo = sorted(todo, key=lambda c: (reasons / f"{c}.txt").exists())
     before, failed, in_a_row = {c: result(c, results) for c in todo}, 0, 0
     for k, c in enumerate(todo, 1):
         with lock(c) as ours:
@@ -98,6 +101,9 @@ def work_through(todo: list[str], jobs: int, share: Path | None = None):
             say = lambda text: print(f"{time.strftime('%H:%M:%S')} {c} {text}", flush=True)
             say(f"starting, {k} of {len(todo)}: {chunks[c]['buildings']} buildings, about {chunks[c]['download_MB']} MB")
             try:
+                if share:
+                    # A machine that is killed cannot say so afterwards.
+                    write_whole(reasons / f"{c}.txt", "Started and not ended: in work, or the machine was stopped or ran out of memory.\n")
                 # A result that is only here could not be copied the last time.
                 if not (share and before[c] is None and (r := result(c)) and r["stamp"] == build.stamp(c, chunks[c], version)):
                     build.build(c, chunks[c], version, jobs, say)
