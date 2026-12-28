@@ -2,7 +2,7 @@
 
 Makes 3D models of buildings in Slovenia, with real roof shapes, from the national laser scan. Meant for Sightline first, and for anyone else later.
 
-At the moment this is a trial on 17 km². The plan and its limits are in [docs/2026-12-28-trial-design.md](docs/2026-12-28-trial-design.md).
+At the moment this is a trial on 17 km². The plan and its limits are in [docs/2026-12-28-trial-design.md](docs/2026-12-28-trial-design.md). Results: [trial results](docs/2026-12-28-trial-results.md).
 
     uv sync
     uv run python -m roofs.trial          # fetch scans, build roofs; can stop and go on
