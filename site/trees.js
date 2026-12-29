@@ -1,6 +1,8 @@
 /** Draws the trees. The layout of the files is described in docs/2026-12-29-trees-national-design.md. */
 import { Near, matrix } from './layer.js';
 
+/** Sightline publishes the same files, and lets other pages read them. */
+const FOLDER = 'https://sightline.jakas.si/country/trees';
 const ZOOM = 14, FORMAT = 2, STEPS = 4096, ROW = 32;
 /** Map tiles, 1.7 km wide, kept at a time. */
 const MOST = 12;
@@ -110,7 +112,7 @@ export class Trees extends Near {
 
   constructor(library, tiles, repaint, report) {
     const along = 1 / 2 ** ZOOM;
-    super(library, 'trees', tiles.map((name) => {
+    super(library, FOLDER, tiles.map((name) => {
       const [x, y] = name.split('-').map(Number), at = (dx, dy) => new library.MercatorCoordinate((x + dx) * along, (y + dy) * along).toLngLat(), nw = at(0, 0), se = at(1, 1);
       return { name, box: [nw.lng, se.lat, se.lng, nw.lat] };
     }), MOST, repaint, report);
