@@ -5,7 +5,7 @@ from pathlib import Path
 
 def main():
     cores = len(os.sched_getaffinity(0))
-    p = argparse.ArgumentParser(prog="roofs", description="Measured roofs for all of Slovenia. In order: get, prepare, run, finish.")
+    p = argparse.ArgumentParser(prog="roofs", description="Measured roofs and trees for all of Slovenia. In order: get, prepare, run, finish.")
     commands = p.add_subparsers(dest="command", required=True)
     commands.add_parser("get", help="download Roofer and EUBUCCO's outlines").add_argument("--tools-only", action="store_true", help="only Roofer")
     c = commands.add_parser("prepare", help="cut the country into chunks; needed once, the plan folder can be copied to other machines")
@@ -14,7 +14,8 @@ def main():
     for name, about in (("run", "do chunks that are not done yet; can be stopped at any time and started again"), ("status", "what is done and what is left"),
                         ("check", "whether results are whole, for example after copying")):
         c = commands.add_parser(name, help=about)
-        c.add_argument("chunks", nargs="*", help="such as E450N120; all if none is given")
+        c.add_argument("chunks", nargs="*", help="such as E450N120 for its buildings or E450N120-trees for its trees; all if none is given")
+        c.add_argument("--only", choices=("buildings", "trees"))
         c.add_argument("--part", help="only one of several equal parts, such as 2/5; the same on every machine")
         if name == "run":
             c.add_argument("--limit", type=int, help="at most so many chunks")
@@ -35,6 +36,7 @@ def main():
         from . import page
         return page.page(cores)
     from . import finish, get, plan, run, share
+    from .places import TREES
     if a.command == "get":
         get.get(not a.tools_only)
     elif a.command == "prepare":
@@ -47,11 +49,11 @@ def main():
         there = a.share if a.command == "run" else None
         if there:
             share.bring_plan(there)
-        names = run.choose(a.chunks, a.part)
+        names = run.choose(a.chunks, a.part, a.only)
         if a.command == "run":
             todo = run.to_do(names, a.again, a.better, there and there / "results")[:a.limit]
             if there:
-                share.bring_chunks(there, todo)
+                share.bring_chunks(there, [c for c in todo if not c.endswith(TREES)])
             print(f"{len(todo)} chunks to do")
             run.run(todo, a.workers, a.jobs or max(1, cores // a.workers), there)
         elif a.command == "check":

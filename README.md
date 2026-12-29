@@ -1,6 +1,6 @@
 # Slovenia Roofs
 
-Makes 3D models of all buildings in Slovenia, with real roof shapes, from the national laser scan. Meant for Sightline first, and for
+Makes 3D models of all buildings in Slovenia, with real roof shapes, and finds the trees, from the national laser scan. Meant for Sightline first, and for
 anyone else later.
 
 The country is cut into 912 chunks of 5 × 5 km. A chunk is done as a whole and gives one folder of results, so the work can stop,
@@ -34,6 +34,13 @@ For a long run in the background, which also goes on after the machine restarts:
 ## Without Docker
 
 Needs [uv](https://docs.astral.sh/uv/). Then the same commands, as `uv run python -m roofs get` and so on. `uv run pytest` runs the tests.
+
+## Trees
+
+`run` also finds the trees: a middle, a height and a crown for each, for Sightline's shadows, map and 3D view. The trees of a chunk are work of
+their own beside its buildings, called `E450N120-trees`. They need neither outlines nor Roofer, and cover the whole scan, also where there are no buildings.
+Only the first levels of a scan file are fetched, about a sixth of it. `run --only trees` or `--only buildings` does one kind; so do `status` and `check`.
+How it works, how well, and the layout of the files: [design](docs/2026-12-29-trees-national-design.md).
 
 ## On several machines
 
@@ -75,7 +82,8 @@ each branch has a tag of its own, to be used with `ROOFS_IMAGE=... ./azure.sh cr
 ## Results
 
 `data/results/<chunk>/` has `models.city.jsonl.gz` (CityJSON, LoD 2.2), `buildings.parquet` (a row for each building), `sightline.json.gz` and
-`chunk.json` (counts, times and checksums). `finish` makes `data/dist` from them: `sightline/*.bin`, `buildings.parquet` and `cityjson.tar`.
+`chunk.json` (counts, times and checksums). `data/results/<chunk>-trees/` has the trees of the chunk, one file for each map tile it touches, and a
+`chunk.json` too. `finish` makes `data/dist` from them: `sightline/*.bin` (roofs), `trees/*.bin`, `buildings.parquet` and `cityjson.tar`.
 
 The results are published as [GitHub Releases](https://github.com/jakaskerjanc/slovenia-roofs/releases), as the whole country would be over 1 GB in git:
 
@@ -83,8 +91,9 @@ The results are published as [GitHub Releases](https://github.com/jakaskerjanc/s
     ./release.sh publish    # check, put together, publish as results-<today>, and build the demo page anew
 
 Both need `gh`, signed in, and `publish` also `jq`. With a tag such as `results-2026-12-28`, `publish` puts new files in a release that exists. It
-refuses if the newest release has chunks that are not here. The results are made with EUBUCCO's outlines, so they are under ODbL 1.0
-(share-alike), with the sources named below.
+refuses if the newest release has chunks that are not here. The buildings are made with EUBUCCO's outlines, so they are under ODbL 1.0
+(share-alike), with the sources named below. The trees come from the scan alone and are under CC BY 4.0. In a release they are `trees.tar`, for
+Sightline, and `tree-chunks.tar`, to go on from; `ONLY=buildings ./release.sh get` leaves them out.
 
 The `status` of a building:
 

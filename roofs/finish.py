@@ -1,4 +1,4 @@
-"""Puts the results of all chunks together: Sightline's roof files, one table of all buildings, and the CityJSON of all chunks."""
+"""Puts the results of all chunks together: Sightline's files of roofs and of trees, one table of all buildings, and the CityJSON of all chunks."""
 import gzip
 import json
 import multiprocessing
@@ -11,10 +11,13 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from . import pack
+from . import pack, trees
 from .places import DIST, RESULTS, write_whole
 from .plan import plan
 from .run import result
+
+
+SCAN = "Geodetska uprava Republike Slovenije, CLSS 2023-2025 and LSS 2011-2015, CC BY 4.0, copy by Flai"
 
 
 def encode(job) -> int:
@@ -23,6 +26,29 @@ def encode(job) -> int:
     data = pack.encode(tile, [json.loads(line) for line in path.read_text().splitlines()])
     (out / f"{path.stem}.bin").write_bytes(data)
     return len(data)
+
+
+def merge(job) -> int:
+    files, out = job
+    data = trees.merge(files)
+    out.write_bytes(data)
+    return len(data)
+
+
+def plant(new: Path, jobs: int) -> dict:
+    """The files of trees, put together where a map tile lies in several chunks, and what there is to say about them."""
+    every = trees.chunks()
+    done = {c: r for c in every if (r := result(c))}
+    parts = defaultdict(list)
+    for c in done:
+        for f in sorted((RESULTS / c).glob("*.bin")):
+            parts[f.name].append(f)
+    (new / "trees").mkdir()
+    with ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn")) as pool:
+        size = sum(pool.map(merge, [(files, new / "trees" / name) for name, files in parts.items()], chunksize=20))
+    count = sum(r["trees"] for r in done.values())
+    print(f"{new.with_name(DIST.name) / 'trees'}: {len(done)} of {len(every)} chunks, {count} trees, {len(parts)} files of {size / 1e6:.1f} MB")
+    return {"count": count, "chunks": sorted(done), "chunks_missing": [c for c in every if c not in done], "scan": SCAN}
 
 
 def finish(jobs: int):
@@ -57,7 +83,7 @@ def finish(jobs: int):
     shutil.rmtree(new / "tiles")
     write_whole(new / "about.json", json.dumps({
         "chunks": len(done), "chunks_missing": [c for c in about["chunks"] if c not in done], "buildings": dict(counts),
-        "scan": "Geodetska uprava Republike Slovenije, CLSS 2023-2025 and LSS 2011-2015, CC BY 4.0, copy by Flai", "outlines": about["licence"]}, indent=1))
+        "scan": SCAN, "outlines": about["licence"], "trees": plant(new, jobs)}, indent=1))
     shutil.rmtree(DIST, ignore_errors=True)
     os.rename(new, DIST)
     print(f"{DIST}: {len(done)} of {len(about['chunks'])} chunks, {counts['measured'] + counts['uncertain']} models, {len(files)} Sightline files of {size / 1e6:.1f} MB")

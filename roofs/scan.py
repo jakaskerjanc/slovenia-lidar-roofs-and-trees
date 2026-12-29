@@ -158,6 +158,33 @@ def thin(xyz: np.ndarray) -> np.ndarray:
     return xyz[np.sort(first)]
 
 
+class CopcFile:
+    """A file of the open copy: its header and the list of its cubes. The points are read cube by cube."""
+
+    def __init__(self, source: list):
+        self.survey, name, self.size = source
+        self.remote = Remote(f"{BUCKET}/{urllib.parse.quote(name)}", self.size)
+        head = self.remote.read(0, 589)
+        head += self.remote.read(589, struct.unpack("<I", head[96:100])[0] - 589)
+        self.header = laspy.LasHeader.read_from(io.BytesIO(head), read_evlrs=False)
+        self.packed = self.header.vlrs.get("LasZipVlr")[0].record_data
+        self.cubes = cubes(self.remote, head)
+
+    def points(self, run: list[Cube]):
+        """All points of cubes that lie next to each other in the file."""
+        data = self.remote.read(run[0].offset, run[-1].offset + run[-1].size - run[0].offset)
+        body = b"".join(data[c.offset - run[0].offset:][:c.size] for c in run)
+        raw = np.zeros(sum(c.points for c in run) * self.header.point_format.size, np.uint8)
+        lazrs.decompress_points_with_chunk_table(body, self.packed, raw, [(c.points, c.size) for c in run])
+        return laspy.PackedPointRecord.from_buffer(raw, self.header.point_format)
+
+
+def coarse(all_cubes: list[Cube], levels: int) -> list[Cube]:
+    """The cubes of the first levels, which are a thinned scan of the whole square."""
+    widest = max(c.width for c in all_cubes)
+    return [c for c in all_cubes if c.width > widest / 2**levels * 1.01]
+
+
 def fetch(square: str, source: list | None, boxes: np.ndarray, corner, workers=8):
     """The cloud of ground and building points in the boxes, a thin sample of the building points of the whole square, which shows
     buildings that have no outline, and numbers about the fetch. None if there is no scan of the square."""
@@ -165,33 +192,18 @@ def fetch(square: str, source: list | None, boxes: np.ndarray, corner, workers=8
         return read_local(path, boxes, corner)
     if not source:
         return None
-    survey, name, size = source
-    remote = Remote(f"{BUCKET}/{urllib.parse.quote(name)}", size)
-    head = remote.read(0, 589)
-    head += remote.read(589, struct.unpack("<I", head[96:100])[0] - 589)
-    header = laspy.LasHeader.read_from(io.BytesIO(head), read_evlrs=False)
-    packed = header.vlrs.get("LasZipVlr")[0].record_data
-    every = cubes(remote, head)
-    chosen = touching(every, boxes)
-
-    def points(run: list[Cube]):
-        data = remote.read(run[0].offset, run[-1].offset + run[-1].size - run[0].offset)
-        body = b"".join(data[c.offset - run[0].offset:][:c.size] for c in run)
-        raw = np.zeros(sum(c.points for c in run) * header.point_format.size, np.uint8)
-        lazrs.decompress_points_with_chunk_table(body, packed, raw, [(c.points, c.size) for c in run])
-        return useful(laspy.PackedPointRecord.from_buffer(raw, header.point_format))
-
-    cloud = Cloud(header)
+    file = CopcFile(source)
+    cloud = Cloud(file.header)
 
     def load(run: list[Cube]):
-        return around(cloud, *points(run), boxes, corner)
+        return around(cloud, *useful(file.points(run)), boxes, corner)
 
     with ThreadPoolExecutor(workers) as pool:
-        cloud.parts = list(pool.map(load, runs(chosen)))
+        cloud.parts = list(pool.map(load, runs(touching(file.cubes, boxes))))
     # The coarsest cube covers everything.
-    whole, kind = points([max(every, key=lambda c: c.width)])
-    sample = whole[kind == BUILDING] * header.scales + header.offsets
-    return cloud, thin(sample), {"survey": survey, "file_bytes": size, "fetched_bytes": remote.fetched, "points": len(cloud)}
+    whole, kind = useful(file.points(coarse(file.cubes, 1)))
+    sample = whole[kind == BUILDING] * cloud.scales + cloud.offsets
+    return cloud, thin(sample), {"survey": file.survey, "file_bytes": file.size, "fetched_bytes": file.remote.fetched, "points": len(cloud)}
 
 
 def read_local(path: Path, boxes: np.ndarray, corner):

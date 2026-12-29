@@ -46,6 +46,7 @@ def folder(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "LEAST_ROOM", 0)
     chunks = {f"E{e}N100": {"buildings": 1, "download_MB": 1, "outlines": "x"} for e in range(400, 450, 5)}
     monkeypatch.setattr(run, "plan", lambda: {"chunks": chunks})
+    monkeypatch.setattr(run.trees, "chunks", lambda: {"E400N100-trees": {"squares": 2, "download_MB": 1, "scan": "a"}})
     monkeypatch.setattr(run.roofer, "version", lambda: "1")
     return tmp_path
 
@@ -69,6 +70,24 @@ def test_a_run_goes_on_after_a_failure_and_later_does_only_what_is_left(folder, 
     monkeypatch.setattr(run.build, "build", finished)
     run.work_through(run.to_do(names), 1)
     assert run.to_do(names) == [] and not list(run.FAILED.iterdir())
+
+
+def test_trees_are_work_of_their_own(folder, monkeypatch):
+    def planted(name, about, say):
+        (run.RESULTS / name).mkdir(parents=True)
+        (run.RESULTS / name / "chunk.json").write_text(json.dumps({"stamp": run.trees.stamp(about), "trees": 7, "files": {}}))
+
+    monkeypatch.setattr(run.build, "build", finished)
+    monkeypatch.setattr(run.trees, "build", planted)
+    assert run.choose([], None, "trees") == ["E400N100-trees"] and len(run.choose([], None)) == 11
+    assert sorted(run.choose([], "1/2") + run.choose([], "2/2")) == sorted(run.work())
+    named = ["E400N100", "E400N100-trees"]
+    assert sorted(run.choose(named, "1/2") + run.choose(named, "2/2")) == named and len(run.choose(named, "1/2")) == 1
+    run.work_through(run.to_do(["E400N100"]), 1)
+    assert run.to_do(run.choose([], None, "trees")) == ["E400N100-trees"]
+    run.work_through(["E400N100-trees"], 1)
+    assert run.to_do(["E400N100", "E400N100-trees"], again=True) == []
+    run.check(["E400N100-trees"])
 
 
 def test_a_run_stops_when_everything_fails(folder, monkeypatch):

@@ -12,6 +12,7 @@ WORK, RESULTS, FAILED, DIST = DATA / "work", DATA / "results", DATA / "failed", 
 ROOFER = Path(os.environ.get("ROOFER", DATA / "tools/roofer"))
 
 CHUNK = 5  # km
+TREES = "-trees"  # after the name of a chunk: its trees, which are done apart from its buildings
 
 
 def corner(square: str) -> tuple[int, int]:
@@ -29,7 +30,7 @@ def chunk_name(e: int, n: int) -> str:
 
 
 def chunk_corner(chunk: str) -> tuple[int, int]:
-    e, n = chunk[1:].split("N")
+    e, n = chunk[1:].removesuffix(TREES).split("N")
     return int(e) * 1000, int(n) * 1000
 
 
