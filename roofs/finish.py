@@ -28,26 +28,13 @@ def encode(job) -> int:
     return len(data)
 
 
-def merge(job) -> int:
-    files, out = job
-    data = trees.merge(files)
-    out.write_bytes(data)
-    return len(data)
-
-
 def plant(new: Path, jobs: int) -> dict:
     """The files of trees, put together where a map tile lies in several chunks, and what there is to say about them."""
     every = trees.chunks()
     done = {c: r for c in every if (r := result(c))}
-    parts = defaultdict(list)
-    for c in done:
-        for f in sorted((RESULTS / c).glob("*.bin")):
-            parts[f.name].append(f)
-    (new / "trees").mkdir()
-    with ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn")) as pool:
-        size = sum(pool.map(merge, [(files, new / "trees" / name) for name, files in parts.items()], chunksize=20))
+    files, size = trees.write_tiles(list(done), new / "trees", jobs)
     count = sum(r["trees"] for r in done.values())
-    print(f"{new.with_name(DIST.name) / 'trees'}: {len(done)} of {len(every)} chunks, {count} trees, {len(parts)} files of {size / 1e6:.1f} MB")
+    print(f"{new.with_name(DIST.name) / 'trees'}: {len(done)} of {len(every)} chunks, {count} trees, {files} files of {size / 1e6:.1f} MB")
     return {"count": count, "chunks": sorted(done), "chunks_missing": [c for c in every if c not in done], "scan": SCAN}
 
 

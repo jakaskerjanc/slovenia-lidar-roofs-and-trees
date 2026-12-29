@@ -1,5 +1,6 @@
 import * as maplibregl from './maplibre/maplibre-gl.mjs';
 import { Models, STATUS, FIT, HEIGHT } from './models.js';
+import { Trees } from './trees.js';
 
 const $ = (id) => document.getElementById(id);
 const REPO = 'https://github.com/jakaskerjanc/slovenia-roofs';
@@ -22,7 +23,9 @@ const [index, style] = await Promise.all([
 ]).catch((e) => { $('note').textContent = 'The map did not load. Try again in a moment.'; throw e; });
 
 const total = index.chunks.reduce((n, c) => n + Object.values(c.squares).reduce((m, s) => m + s.models, 0), 0);
-$('count').textContent = `So far ${total.toLocaleString('en')} models, in the outlined squares.`;
+const planted = index.trees?.tiles.length > 0;
+$('count').textContent = `So far ${total.toLocaleString('en')} models${planted ? ` and ${(index.trees.count / 1e6).toFixed(1)} million trees` : ''}, in the outlined squares.`;
+$('trees').parentElement.hidden = !planted;
 
 const first = PLACES['Ljubljana, old town'];
 const map = new maplibregl.Map({
@@ -35,9 +38,13 @@ map.addControl(new maplibregl.AttributionControl({
   customAttribution: `Scan: GURS, CC BY 4.0 (copy by Flai) · Outlines: EUBUCCO, ODbL · <a href="${REPO}">Source and data</a>`,
 }));
 
-const models = new Models(maplibregl, index, () => map.triggerRepaint(), (failed) => {
-  $('note').textContent = failed ? 'Some models did not load. Move the map to try again.' : '';
-});
+const failed = new Set();
+const report = (what) => (bad) => {
+  if (bad) failed.add(what); else failed.delete(what);
+  $('note').textContent = failed.size ? `Some ${[...failed].join(' and ')} did not load. Move the map to try again.` : '';
+};
+const models = new Models(maplibregl, index, () => map.triggerRepaint(), report('models'));
+const trees = new Trees(maplibregl, index.trees?.tiles ?? [], () => map.triggerRepaint(), report('trees'));
 
 map.on('load', () => {
   const labels = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
@@ -55,12 +62,14 @@ map.on('load', () => {
   // Street names lie on the ground, so under the models; names of places stay on top.
   const names = map.getStyle().layers.filter((l) => l.type === 'symbol' && l.layout?.['symbol-placement'] !== 'line' && /place|city|town|village|country|state/.test(l.id));
   map.addLayer(models, names[0]?.id);
+  map.addLayer(trees, names[0]?.id);
   refresh();
 });
 
 function refresh() {
   const near = map.getZoom() >= MIN_ZOOM;
   models.want(near && $('models').checked ? map.getBounds() : null, map.getCenter());
+  trees.want(near && $('trees').checked ? map.getBounds() : null, map.getCenter());
   if (!near) $('note').textContent = 'Click an outlined square, or zoom in, to see the models.';
   else if ($('note').textContent.startsWith('Click')) $('note').textContent = '';
 }
@@ -116,6 +125,7 @@ $('places').onchange = (e) => {
 };
 $('aerial').onchange = (e) => map.setLayoutProperty('aerial', 'visibility', e.target.checked ? 'visible' : 'none');
 $('models').onchange = (e) => { if (!e.target.checked) show(null); refresh(); };
+$('trees').onchange = refresh;
 
 function legend(mode) {
   const bar = (scale) => {
@@ -137,4 +147,4 @@ function legend(mode) {
 $('colour').onchange = (e) => { models.colourBy(e.target.value); $('legend').replaceChildren(...legend(e.target.value)); };
 // A browser may keep the choice from the last visit.
 $('colour').dispatchEvent(new Event('change'));
-window.demo = { map, models };
+window.demo = { map, models, trees };

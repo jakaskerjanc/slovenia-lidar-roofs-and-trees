@@ -1,4 +1,5 @@
-/** Loads the models near the middle of the map and draws them. The layout of the files is described in `roofs/page.py`. */
+/** Draws the models. The layout of the files is described in `roofs/page.py`. */
+import { Near, matrix } from './layer.js';
 
 export const STATUS = {
   measured: { title: 'Measured', text: 'measured, close to the scan', colour: '#4c8c7d' },
@@ -64,69 +65,18 @@ void main() {
   colour = vec4(base * light, 1.0);
 }`;
 
-export class Models {
+export class Models extends Near {
   id = 'models';
-  type = 'custom';
-  renderingMode = '3d';
 
   constructor(library, index, repaint, report) {
-    Object.assign(this, { library, repaint, report });
-    this.squares = index.chunks.flatMap((c) => Object.entries(c.squares).map(([name, s]) => ({ name, ...s })));
-    this.loaded = new Map();
-    this.loading = new Map();
-    this.wanted = new Set();
+    super(library, 'models', index.chunks.flatMap((c) => Object.entries(c.squares).map(([name, s]) => ({ name, ...s }))), MOST, repaint, report);
     this.mode = 'plain';
     this.selected = null;
   }
 
   onAdd(map, gl) {
     Object.assign(this, { map, gl });
-    const shader = (type, text) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, text);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      return s;
-    };
-    const p = this.program = gl.createProgram();
-    gl.attachShader(p, shader(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, FRAGMENT));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    this.at = Object.fromEntries(['matrix', 'closer', 'colours', 'part', 'plain', 'step_', 'selected', 'square'].map((n) => [n, gl.getUniformLocation(p, n)]));
-  }
-
-  /** Loads what lies within the bounds, nearest to the middle first, and drops the rest. */
-  want(bounds, middle) {
-    const list = bounds ? this.squares.filter(({ box: [w, s, e, n] }) => e > bounds.getWest() && w < bounds.getEast() && n > bounds.getSouth() && s < bounds.getNorth()) : [];
-    const flat = Math.cos((middle.lat * Math.PI) / 180);
-    const far = ({ box: [w, s, e, n] }) => Math.hypot(((w + e) / 2 - middle.lng) * flat, (s + n) / 2 - middle.lat);
-    const names = list.sort((a, b) => far(a) - far(b)).slice(0, MOST).map((s) => s.name);
-    this.wanted = new Set(names);
-    for (const [name, m] of this.loaded) if (!this.wanted.has(name)) { this.drop(m); this.loaded.delete(name); }
-    for (const [name, stop] of this.loading) if (!this.wanted.has(name)) { stop.abort(); this.loading.delete(name); }
-    this.report(false);
-    for (const name of names) if (!this.loaded.has(name) && !this.loading.has(name)) this.load(name);
-    this.repaint();
-  }
-
-  async load(name) {
-    const stop = new AbortController();
-    this.loading.set(name, stop);
-    try {
-      const r = await fetch(`models/${name}.bin`, { signal: stop.signal });
-      if (!r.ok) throw new Error(`${r.status} ${r.url}`);
-      const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      if (stop.signal.aborted) return;
-      this.loaded.set(name, this.upload(name, data));
-      this.repaint();
-    } catch (e) {
-      if (stop.signal.aborted) return;
-      console.error(e);
-      this.report(true);
-    } finally {
-      if (this.loading.get(name) === stop) this.loading.delete(name);
-    }
+    this.compile(VERTEX, FRAGMENT, ['matrix', 'closer', 'colours', 'part', 'plain', 'step_', 'selected', 'square']);
   }
 
   upload(name, data) {
@@ -183,18 +133,6 @@ export class Models {
     this.repaint();
   }
 
-  /** The matrix from the numbers in a file to the screen: north is down on the map, up in the file. */
-  matrix(world, { middle: { x, y }, scale }) {
-    const out = new Float32Array(16);
-    for (let i = 0; i < 4; i++) {
-      out[i] = world[i] * scale;
-      out[4 + i] = -world[4 + i] * scale;
-      out[8 + i] = world[8 + i] * scale;
-      out[12 + i] = world[i] * x + world[4 + i] * y + world[12 + i];
-    }
-    return out;
-  }
-
   render(gl, { defaultProjectionData }) {
     const world = defaultProjectionData.mainMatrix;
     if (this.picking) this.draw(gl, world, this.picking);
@@ -236,7 +174,7 @@ export class Models {
       const { roof, wall, edges, step } = m.head;
       gl.bindVertexArray(m.array);
       gl.bindTexture(gl.TEXTURE_2D, m.colours);
-      gl.uniformMatrix4fv(at.matrix, false, this.matrix(world, m));
+      gl.uniformMatrix4fv(at.matrix, false, matrix(world, m, -1));
       gl.uniform1f(at.step_, step);
       gl.uniform1i(at.square, i);
       gl.uniform1i(at.selected, this.selected?.square === m.name ? this.selected.number : -1);

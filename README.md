@@ -114,8 +114,9 @@ To replace it, put the GKOT file of a square from GURS in `data/scan` and use `r
 `uv run python -m roofs page` builds it in `build/page` from `site` and `data/results`; look at it with
 `python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, and so does `release.sh publish`,
 always with the chunks of the newest release.
-It draws the ground flat, so each building stands at height 0. Clicking one shows its numbers and where its CityJSON is.
-The page keeps its own compact files, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON.
+It draws the ground flat, so each building and tree stands at height 0. Clicking a building shows its numbers and where its CityJSON is.
+The page keeps its own compact files of models, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON. The trees are in the same files
+as in `trees.tar`. For now both take 0.2 GB. The whole country would take about 1 GB, the most that GitHub Pages allows.
 
 ## Outlines from GURS
 

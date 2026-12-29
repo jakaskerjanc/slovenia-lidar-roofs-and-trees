@@ -7,11 +7,13 @@ import gzip
 import hashlib
 import json
 import math
+import multiprocessing
 import os
 import shutil
 import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
 
 import laspy
 import numpy as np
@@ -317,6 +319,24 @@ def merge(files: list) -> bytes:
     """One file from the parts of a map tile that lie in several chunks."""
     parts = [f.read_bytes() for f in files]
     return parts[0] if len(parts) == 1 else encode(np.concatenate([decode(p) for p in parts]))
+
+
+def merge_to(job) -> int:
+    files, out = job
+    data = merge(files)
+    out.write_bytes(data)
+    return len(data)
+
+
+def write_tiles(chunks: list[str], out: Path, jobs: int) -> tuple[int, int]:
+    """The files of trees of these chunks, put together where a map tile lies in several. Returns how many files and bytes."""
+    parts = defaultdict(list)
+    for c in chunks:
+        for f in sorted((RESULTS / c).glob("*.bin")):
+            parts[f.name].append(f)
+    out.mkdir()
+    with ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn")) as pool:
+        return len(parts), sum(pool.map(merge_to, [(files, out / name) for name, files in parts.items()], chunksize=20))
 
 
 def build(name: str, about: dict, say=print):
