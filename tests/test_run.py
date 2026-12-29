@@ -81,6 +81,8 @@ def test_trees_are_work_of_their_own(folder, monkeypatch):
     monkeypatch.setattr(run.trees, "build", planted)
     assert run.choose([], None, "trees") == ["E400N100-trees"] and len(run.choose([], None)) == 11
     assert sorted(run.choose([], "1/2") + run.choose([], "2/2")) == sorted(run.work())
+    named = ["E400N100", "E400N100-trees"]
+    assert sorted(run.choose(named, "1/2") + run.choose(named, "2/2")) == named and len(run.choose(named, "1/2")) == 1
     run.work_through(run.to_do(["E400N100"]), 1)
     assert run.to_do(run.choose([], None, "trees")) == ["E400N100-trees"]
     run.work_through(["E400N100-trees"], 1)

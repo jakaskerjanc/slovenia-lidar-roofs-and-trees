@@ -57,7 +57,8 @@ def result(chunk: str, results: Path | None = None) -> dict | None:
 
 
 def part_of(chunks: dict, i: int, n: int) -> list[str]:
-    """The i-th of n parts that take about equally long. It depends on the plan only, so every machine finds the same parts."""
+    """The i-th of n parts that take about equally long. It depends on the plan and the names given only, so every machine finds
+    the same parts."""
     load, parts = [0] * n, [[] for _ in range(n)]
     for c in sorted(chunks, key=lambda c: (-effort(c, chunks[c]), c)):
         k = load.index(min(load))
@@ -77,8 +78,7 @@ def choose(names: list[str], part: str | None, only: str | None = None) -> list[
             i = n = 0
         if not 1 <= i <= n:
             raise SystemExit("--part is written as 2/5: the second of five parts")
-        inside = part_of(chunks, i, n)
-        return [c for c in inside if not names or c in names]
+        return part_of({c: chunks[c] for c in names or chunks}, i, n)
     return names or list(chunks)
 
 
