@@ -23,6 +23,7 @@ def places(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "DATA", tmp_path)
     monkeypatch.setattr(run, "LEAST_ROOM", 0)
     monkeypatch.setattr(share, "PLAN", here / "plan")
+    monkeypatch.setattr(run.trees, "PLAN", here / "plan")
     monkeypatch.setattr(run, "plan", lambda: PLAN)
     monkeypatch.setattr(run.roofer, "version", lambda: "1")
     (there / "plan/chunks").mkdir(parents=True)

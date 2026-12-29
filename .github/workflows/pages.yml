@@ -29,6 +29,7 @@ jobs:
       - run: ./release.sh get
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: buildings
       - run: uv run --frozen python -m roofs page
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
