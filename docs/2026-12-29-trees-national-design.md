@@ -43,13 +43,27 @@ Seven chunks of trees on 29 December 2026, each in a container with 1 core and 2
 | E460N100 | Ljubljana | 25 | 98,258 | 0.8 GB | 152 s |
 | E505N55, E505N60, E510N55, E510N60 | dense forest | 100 | 692,712 | 6.4 GB | 184 to 260 s each |
 | E460N50 | old scan | 20 | 151,227 | 0.9 GB | 200 s |
-| E410N130 | high mountains, the largest scan files | 25 | 189,201 | 3.8 GB | 421 s |
+| E410N130 | high mountains, large scan files | 25 | 189,201 | 3.8 GB | 421 s |
 
-Together 1.13 million trees in 4.9 MB, or 4.35 bytes each. None ran out of memory. For the whole country, from this and from 24 random squares:
+Together 1.13 million trees in 4.9 MB, or 4.35 bytes each. None ran out of memory, but the largest of them, E410N130, is only 63rd of 950 by the size of its scan
+files. So five of the heaviest were done the same way after that. Memory is the highest value that Azure shows, one for each minute:
+
+| Chunk | | Trees | Fetched | Time | Memory |
+|---|---|---|---|---|---|
+| E410N115 | the most scan in the country | 132,543 | 5.9 GB | 523 s | 1.04 GB |
+| E400N120 | the largest single square | 136,447 | 4.1 GB | 467 s | 0.97 GB |
+| E395N130 | | 171,865 | 4.4 GB | 495 s | 0.87 GB |
+| E405N115 | | 137,443 | 4.7 GB | 448 s | 0.93 GB |
+| E480N145 | | 192,935 | 3.3 GB | 378 s | 0.85 GB |
+
+What takes memory is the size of the scan, not the number of trees. For the whole country, from this and from 24 random squares:
 
 - about 120 million trees in **about 0.5 GB**, and as much again in the release for the same by chunk;
 - 60 to 80 hours of containers for the trees, and about 100 for the buildings that are left. With 50 containers that is 3 to 4 hours, and
   about 17 to 20 dollars at the list price, less what Azure gives free each month.
+
+After that the trees of all 202 chunks whose buildings were done were found in one go: 197 chunks in 50 containers took 36 minutes, about 22 container hours,
+and none failed. With the tests before, 209 chunks hold 27.8 million trees in 117 MB, or 4.2 bytes each. The highest memory was 1.12 GB.
 
 Sightline drew the dense forest, 526,000 trees in view, at 17 ms a frame, the same as Ljubljana with 304,000.
 
