@@ -20,8 +20,8 @@ from .scan import OLD, by_hand
 
 LEAST_ROOM = 5e9  # bytes free on the disk
 IN_A_ROW = 3
-# Seconds for each MB of the scan, with one core. Buildings take longer, as Roofer is slow.
-PACE, TREE_PACE = 0.55, 0.25
+# Seconds for each MB of the scan, as measured on Azure.
+PACE, TREE_PACE = 0.25, 0.2
 
 
 def work() -> dict[str, dict]:

@@ -24,13 +24,34 @@ Share of open ground with the right shade, for the sun at 12°, 22° and 40°, a
 | Square | | Whole scan, all trees | As built |
 |---|---|---|---|
 | 464_98 | Ljubljana, city | 93.0 / 93.3 / 94.8 | 92.3 / 92.8 / 94.5 |
-| 460_101 | Ljubljana, Rožnik | 93.1 / 91.8 / 90.5 | 92.7 / 91.4 / 90.1 |
+| 460_101 | Ljubljana, Rožnik | 93.1 / 91.8 / 90.5 | 92.7 / 91.7 / 91.2 |
 | 590_185 | Goričko | 95.0 / 94.8 / 96.1 | 94.9 / 95.0 / 96.2 |
-| 510_58 | dense forest, Kočevje side | 99.1 / 98.5 / 93.8 | 99.1 / 98.6 / 92.8 |
+| 510_58 | dense forest, Bela krajina | 99.1 / 98.5 / 93.8 | 99.1 / 98.6 / 92.8 |
 | 460_50 | dense forest, old scan | 100 / 100 / 99.4 | 99.9 / 100 / 99.1 |
 
 Tried and not used: one pass instead of two (a quarter fewer trees in the city, but Rožnik falls to 89.7) and wider crowns
 (no gain), leaving out trees that others cover (no gain), and levels 0 and 1 only (heights come out 1.4 m too low).
+
+The last column is of the files that the test run below made, or of the same steps on this computer (464_98 and 590_185).
+
+## The test run on Azure
+
+Seven chunks of trees on 29 December 2026, each in a container with 1 core and 2 GB:
+
+| Chunk | | Squares | Trees | Fetched | Time |
+|---|---|---|---|---|---|
+| E460N100 | Ljubljana | 25 | 98,258 | 0.8 GB | 152 s |
+| E505N55, E505N60, E510N55, E510N60 | dense forest | 100 | 692,712 | 6.4 GB | 184 to 260 s each |
+| E460N50 | old scan | 20 | 151,227 | 0.9 GB | 200 s |
+| E410N130 | high mountains, the largest scan files | 25 | 189,201 | 3.8 GB | 421 s |
+
+Together 1.13 million trees in 4.9 MB, or 4.35 bytes each. None ran out of memory. For the whole country, from this and from 24 random squares:
+
+- about 120 million trees in **about 0.5 GB**, and as much again in the release for the same by chunk;
+- 60 to 80 hours of containers for the trees, and about 100 for the buildings that are left. With 50 containers that is 3 to 4 hours, and
+  about 17 to 20 dollars at the list price, less what Azure gives free each month.
+
+Sightline drew the dense forest, 526,000 trees in view, at 17 ms a frame, the same as Ljubljana with 304,000.
 
 ## The files
 
