@@ -5,7 +5,8 @@ all little-endian: for each corner x, y, z as int16 in steps of STEP metres and 
 corners, three for each triangle of roof, three for each triangle of wall, and two for each edge of a roof. x is east and y north of `origin`
 (longitude, latitude), and z is above the ground at the building, so the terrain is not in it.
 
-The trees are there as `finish` makes them for Sightline, one file for each map tile; docs/2026-12-29-trees-national-design.md has their layout."""
+The trees are not in it. Sightline publishes them as `finish` makes them, one file for each map tile, and the page reads them there, as twice the
+trees of the whole country would not fit on GitHub Pages. docs/2026-12-29-trees-national-design.md has their layout."""
 import gzip
 import json
 import math
@@ -23,7 +24,6 @@ import pyarrow.parquet as pq
 from .get import download
 from .pack import TO_MAP
 from .places import CHUNK, DATA, HERE, RESULTS, TREES, chunk_corner, corner, write_whole
-from .trees import write_tiles
 
 PAGE = HERE / "build/page"
 STEP = 0.05
@@ -171,9 +171,9 @@ def page(jobs: int):
         for about, work in [read(c, PAGE / "models") for c in done]:
             chunks.append((about, pool.map(convert, work)))
         chunks = [about | {"squares": dict(squares)} for about, squares in chunks]
-    many, size = write_tiles(planted, PAGE / "trees", jobs)
-    trees = {"count": sum(json.loads((RESULTS / c / "chunk.json").read_text())["trees"] for c in planted), "tiles": sorted(f.stem for f in (PAGE / "trees").iterdir())}
+    trees = {"count": sum(json.loads((RESULTS / c / "chunk.json").read_text())["trees"] for c in planted),
+             "tiles": sorted({f.stem for c in planted for f in (RESULTS / c).glob("*.bin")})}
     write_whole(PAGE / "models/index.json", json.dumps({"chunks": chunks, "trees": trees}, separators=(",", ":")))
     files = list((PAGE / "models").glob("*.bin"))
     print(f"{PAGE}: {len(done)} chunks, {sum(s['models'] for c in chunks for s in c['squares'].values())} models, "
-          f"{len(files)} files of {sum(f.stat().st_size for f in files) / 1e6:.1f} MB; {trees['count']} trees, {many} files of {size / 1e6:.1f} MB")
+          f"{len(files)} files of {sum(f.stat().st_size for f in files) / 1e6:.1f} MB; {trees['count']} trees in {len(trees['tiles'])} map tiles, at Sightline")
