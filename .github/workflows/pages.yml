@@ -25,11 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      # The models come from the newest release with results.
+      # The models and the trees come from the newest release with results.
       - run: ./release.sh get
         env:
           GH_TOKEN: ${{ github.token }}
-          ONLY: buildings
       - run: uv run --frozen python -m roofs page
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

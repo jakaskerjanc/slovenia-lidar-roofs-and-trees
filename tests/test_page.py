@@ -1,9 +1,12 @@
 import gzip
 import json
+import shutil
+import subprocess
 
 import numpy as np
+import pytest
 
-from roofs import page
+from roofs import page, trees
 
 
 def area(points, numbers):
@@ -34,3 +37,28 @@ def test_a_square_can_be_read_back():
     # The national grid is turned a little against the map, but lengths hold.
     assert np.allclose(np.linalg.norm(np.diff(corners[:3, :2] * page.STEP, axis=0), axis=1), [10, 20], atol=0.1)
     assert np.frombuffer(data[start + 48:], "<u4").tolist() == [0, 1, 2, 3, 4, 5, 0, 1, 3, 4]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_the_viewer_reads_trees_as_they_were_written():
+    luck = np.random.default_rng(1)
+    rows = np.column_stack([luck.integers(0, top, 3000) for top in (4096, 4096, 3000, 101, 120, 17, 7)])
+    script = """import { readTrees } from './site/trees.js';
+        const { trees, ends } = readTrees(new Uint8Array(await new Response(process.stdin).arrayBuffer()).buffer);
+        console.log(JSON.stringify([Buffer.from(trees).toString('hex'), ends]));"""
+    out = subprocess.run(["node", "--input-type=module", "-e", script], input=gzip.decompress(trees.encode(rows)), capture_output=True, cwd=page.HERE, check=True)
+    data, ends = json.loads(out.stdout)
+    read = np.frombuffer(bytes.fromhex(data), np.dtype([("at", "<u2", 2), ("crown", "u1", 3), ("", "u1")]))
+    assert sorted(map(tuple, np.column_stack([read["at"], read["crown"]]).tolist())) == sorted(map(tuple, rows[:, [0, 1, 3, 4, 5]].tolist()))
+    # In groups of a fifth of the tile each way.
+    group = read["at"][:, 1] * 5 // 4096 * 5 + read["at"][:, 0] * 5 // 4096
+    assert (np.diff(group.astype(int)) >= 0).all() and ends == np.cumsum(np.bincount(group, minlength=25)).tolist()
+
+
+def test_trees_of_a_tile_in_two_chunks_come_together(tmp_path, monkeypatch):
+    monkeypatch.setattr(trees, "RESULTS", tmp_path)
+    for i, c in enumerate(("E460N100-trees", "E465N100-trees")):
+        (tmp_path / c).mkdir()
+        (tmp_path / c / "8850-5800.bin").write_bytes(trees.encode([[i, 5, 600, 20, 8, 1, 2]]))
+    assert trees.write_tiles(["E460N100-trees", "E465N100-trees"], tmp_path / "out", 1)[0] == 1
+    assert trees.decode((tmp_path / "out/8850-5800.bin").read_bytes())[:, 0].tolist() == [0, 1]

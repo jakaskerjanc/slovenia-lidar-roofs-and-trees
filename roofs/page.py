@@ -3,7 +3,9 @@
 There is one file for each square of 1 km with models, gzipped. It holds the length of its head as a 32-bit number, the head as JSON, and then,
 all little-endian: for each corner x, y, z as int16 in steps of STEP metres and the number of its building as uint16; then uint32 numbers of
 corners, three for each triangle of roof, three for each triangle of wall, and two for each edge of a roof. x is east and y north of `origin`
-(longitude, latitude), and z is above the ground at the building, so the terrain is not in it."""
+(longitude, latitude), and z is above the ground at the building, so the terrain is not in it.
+
+The trees are there as `finish` makes them for Sightline, one file for each map tile; docs/2026-12-29-trees-national-design.md has their layout."""
 import gzip
 import json
 import math
@@ -20,7 +22,8 @@ import pyarrow.parquet as pq
 
 from .get import download
 from .pack import TO_MAP
-from .places import CHUNK, DATA, HERE, RESULTS, chunk_corner, corner, write_whole
+from .places import CHUNK, DATA, HERE, RESULTS, TREES, chunk_corner, corner, write_whole
+from .trees import write_tiles
 
 PAGE = HERE / "build/page"
 STEP = 0.05
@@ -149,7 +152,8 @@ def read(chunk: str, out: Path) -> tuple[dict, list]:
 
 
 def page(jobs: int):
-    done = sorted(p.parent.name for p in RESULTS.glob("*/chunk.json"))
+    every = sorted(p.parent.name for p in RESULTS.glob("*/chunk.json"))
+    done, planted = [c for c in every if not c.endswith(TREES)], [c for c in every if c.endswith(TREES)]
     if not done:
         raise SystemExit("There are no results yet.")
     library = DATA / "tools" / MAPLIBRE_URL.split("/")[-1]
@@ -167,7 +171,9 @@ def page(jobs: int):
         for about, work in [read(c, PAGE / "models") for c in done]:
             chunks.append((about, pool.map(convert, work)))
         chunks = [about | {"squares": dict(squares)} for about, squares in chunks]
-    write_whole(PAGE / "models/index.json", json.dumps({"chunks": chunks}, separators=(",", ":")))
+    many, size = write_tiles(planted, PAGE / "trees", jobs)
+    trees = {"count": sum(json.loads((RESULTS / c / "chunk.json").read_text())["trees"] for c in planted), "tiles": sorted(f.stem for f in (PAGE / "trees").iterdir())}
+    write_whole(PAGE / "models/index.json", json.dumps({"chunks": chunks, "trees": trees}, separators=(",", ":")))
     files = list((PAGE / "models").glob("*.bin"))
     print(f"{PAGE}: {len(done)} chunks, {sum(s['models'] for c in chunks for s in c['squares'].values())} models, "
-          f"{len(files)} files of {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
+          f"{len(files)} files of {sum(f.stat().st_size for f in files) / 1e6:.1f} MB; {trees['count']} trees, {many} files of {size / 1e6:.1f} MB")
