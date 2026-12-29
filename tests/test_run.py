@@ -25,13 +25,13 @@ def test_one_bad_outline_does_not_cost_the_others():
     assert len(made) == 98 and bad == {"17": "feature not valid", "60": "feature not valid"} and len(calls) < 30
 
 
-def test_an_outline_that_never_ends_costs_little_more_than_its_own_time():
+def test_a_very_slow_building_costs_little_more_than_its_own_time():
     spent = []
 
     def roofer(group, *_):
-        endless = "17" in {b.id for b in group}
-        spent.append(patience(len(group)) if endless else len(group))
-        return ({}, "took too long") if endless else ({b.id: {} for b in group}, "")
+        slow = "17" in {b.id for b in group}
+        spent.append(patience(len(group)) if slow else len(group))
+        return ({}, "took too long") if slow else ({b.id: {} for b in group}, "")
 
     made, bad = reconstruct(buildings(1000), [], None, None, 1, roofer)
     assert len(made) == 999 and list(bad) == ["17"]

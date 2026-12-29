@@ -32,8 +32,8 @@ def version() -> str:
 
 
 def patience(count: int) -> int:
-    """Seconds for one run. On a few outlines Roofer never ends. A group is given up early, as its halves are tried again anyway; only a
-    building by itself, which is then lost, gets the full time."""
+    """Seconds for one run. Roofer takes most of an hour for a few buildings, or longer. A group is given up early, as its halves are tried
+    again anyway; only a building by itself, which is then lost, gets the full time."""
     return PATIENCE if count == 1 else min(PATIENCE, 300 + count)
 
 
