@@ -115,8 +115,10 @@ To replace it, put the GKOT file of a square from GURS in `data/scan` and use `r
 `python3 -m http.server --directory build/page`. Every push to `main` that passes the tests publishes it, and so does `release.sh publish`,
 always with the chunks of the newest release.
 It draws the ground flat, so each building and tree stands at height 0. Clicking a building shows its numbers and where its CityJSON is.
-The page keeps its own compact files of models, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON. The trees are in the same files
-as in `trees.tar`. For now both take 0.2 GB. The whole country would take about 1 GB, the most that GitHub Pages allows.
+The page keeps its own compact files of models, described in `roofs/page.py`; to use the models elsewhere, take the CityJSON. The trees are not
+stored with it: the page reads them from [Sightline](https://sightline.jakas.si/), which publishes the files of `trees.tar`. Both together would take about
+1 GB for the whole country, the most that GitHub Pages allows; the models alone take about half. **After a new release, trees that Sightline does not have
+yet are missing on the page** until its `country.json` names that release.
 
 ## Outlines from GURS
 
