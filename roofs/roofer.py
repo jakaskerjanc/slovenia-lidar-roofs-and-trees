@@ -13,7 +13,7 @@ from .places import ROOFER
 from .plan import Building, boxes_of
 
 SCALE = 0.001  # metres per unit in our CityJSON
-PATIENCE = 3600  # seconds for one run
+PATIENCE = 3600  # seconds for one building
 
 
 class RooferError(Exception):
@@ -31,6 +31,12 @@ def version() -> str:
     return (done.stdout or done.stderr).strip().splitlines()[0]
 
 
+def patience(count: int) -> int:
+    """Seconds for one run. Roofer takes most of an hour for a few buildings, or longer. A group is given up early, as its halves are tried
+    again anyway; only a building by itself, which is then lost, gets the full time."""
+    return PATIENCE if count == 1 else min(PATIENCE, 300 + count)
+
+
 def once(buildings: list[Building], clouds: list[Path], work: Path, origin, jobs: int) -> tuple[dict, str]:
     """What Roofer made of the buildings, by id, with corners counted from `origin`, and its messages."""
     shutil.rmtree(work, ignore_errors=True)
@@ -42,9 +48,9 @@ def once(buildings: list[Building], clouds: list[Path], work: Path, origin, jobs
     env = dict(os.environ, PROJ_DATA=str(ROOFER / "share/proj"), GDAL_DATA=str(ROOFER / "share/gdal"))
     try:
         done = subprocess.run([ROOFER / "bin/roofer", "-j", str(max(jobs, 2)), "--srs", "EPSG:3794", "--id-attribute", "eid", "--lod22", "--no-clear-insufficient",
-                               "--box", *box, *clouds, work / "outlines.geojson", work / "out"], env=env, cwd=work, capture_output=True, text=True, timeout=PATIENCE)
+                               "--box", *box, *clouds, work / "outlines.geojson", work / "out"], env=env, cwd=work, capture_output=True, text=True, timeout=patience(len(buildings)))
     except subprocess.TimeoutExpired:
-        return {}, f"took more than {PATIENCE} s"
+        return {}, f"took more than {patience(len(buildings))} s"
     log = (done.stdout + done.stderr)[-1500:]
     if done.returncode:
         return {}, f"ended with {done.returncode}: {log}"

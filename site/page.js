@@ -24,7 +24,7 @@ const [index, style] = await Promise.all([
 
 const total = index.chunks.reduce((n, c) => n + Object.values(c.squares).reduce((m, s) => m + s.models, 0), 0);
 const planted = index.trees?.tiles.length > 0;
-$('count').textContent = `So far ${total.toLocaleString('en')} models${planted ? ` and ${(index.trees.count / 1e6).toFixed(1)} million trees` : ''}, in the outlined squares.`;
+$('count').textContent = `${total.toLocaleString('en')} models${planted ? ` and ${(index.trees.count / 1e6).toFixed(1)} million trees` : ''}, in the outlined squares.`;
 $('trees').parentElement.hidden = !planted;
 
 const first = PLACES['Ljubljana, old town'];
