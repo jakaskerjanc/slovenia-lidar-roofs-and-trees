@@ -2,7 +2,7 @@
 
 28 December 2026. Asked for: a pipeline for the whole country that runs on other machines too, and can be split into chunks to go on
 elsewhere or after a failure. The rest is the builder's choice. It follows the [trial](2026-12-28-trial-results.md). How to use it is in
-the [README](../README.md).
+the [running it](running.md).
 
 ## The chunk
 

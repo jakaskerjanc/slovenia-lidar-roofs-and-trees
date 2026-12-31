@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the chunks on Azure Container Apps, many at the same time. See "On Azure" in the README.
+# Runs the chunks on Azure Container Apps, many at the same time. See "On Azure" in docs/running.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -7,7 +7,7 @@ GROUP=${ROOFS_GROUP:-slovenia-roofs-jobs}
 # An environment that exists already. Only a mount called "roofs" is added to it.
 ENV_GROUP=${ROOFS_ENV_GROUP:-bicikelj-rg}
 ENV_NAME=${ROOFS_ENV:-bicikelj-env}
-IMAGE=${ROOFS_IMAGE:-ghcr.io/jakaskerjanc/slovenia-roofs:latest}
+IMAGE=${ROOFS_IMAGE:-ghcr.io/jakaskerjanc/slovenia-lidar-roofs-and-trees:latest}
 DATA=${ROOFS_DATA:-data}
 export AZURE_CORE_ONLY_SHOW_ERRORS=true
 

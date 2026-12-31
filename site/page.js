@@ -3,7 +3,7 @@ import { Models, STATUS, FIT, HEIGHT } from './models.js';
 import { Trees } from './trees.js';
 
 const $ = (id) => document.getElementById(id);
-const REPO = 'https://github.com/jakaskerjanc/slovenia-roofs';
+const REPO = 'https://github.com/jakaskerjanc/slovenia-lidar-roofs-and-trees';
 // [longitude, latitude, zoom, bearing]
 const PLACES = {
   'Ljubljana, old town': [14.5075, 46.0497, 16.6, -30],

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The results live in GitHub Releases, not in git. See "Results" in the README.
+# The results live in GitHub Releases, not in git. See "Publishing a release" in docs/running.md.
 #   ./release.sh get [tag]       bring the chunks of a release (default: the newest) to data/results; what is there stays as it is.
 #                                With ONLY=buildings the trees are left out
 #   ./release.sh publish [tag]   put the results together and publish them (default: results-<today>), then build the demo page anew
@@ -67,7 +67,7 @@ publish() {
     + "| `sightline.tar` | roofs for Sightline, one file for each map tile |\n| `chunks.tar` | the results by chunk, to unpack in `data/results` and go on from |\n"
     + (if (.trees.chunks | length) > 0 then "| `trees.tar` | \(.trees.count) trees for Sightline, one file for each map tile, from \(.trees.chunks | length) of \((.trees.chunks + .trees.chunks_missing) | length) chunks |\n| `tree-chunks.tar` | the same by chunk, to go on from |\n" else "" end)
     + "| `about.json`, `SHA256SUMS` | counts, sources and checksums |\n\n"
-    + "What each status means is in the [README](https://github.com/jakaskerjanc/slovenia-roofs#results).\n\n**Sources and licence**\n\n- Scan: \(.scan)\n- Outlines: \(.outlines)\n"
+    + "What each status means is in the [README](https://github.com/jakaskerjanc/slovenia-lidar-roofs-and-trees#the-release).\n\n**Sources and licence**\n\n- Scan: \(.scan)\n- Outlines: \(.outlines)\n"
     + (if (.outlines | contains("ODbL")) then "\nThe files of buildings are therefore under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): share what you make of the data under the same licence, and name the sources.\n" else "" end)
     + (if (.trees.chunks | length) > 0 then "\nThe trees come from the scan alone and are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name the source of the scan.\n" else "" end)' "$out/about.json" > "$notes"
 
