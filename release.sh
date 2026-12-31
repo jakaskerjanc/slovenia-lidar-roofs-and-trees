@@ -60,7 +60,9 @@ publish() {
   all=$((done + left))
   no_trees=$(jq '.trees.chunks_missing | length' "$out/about.json")
   notes=$(mktemp); trap 'rm -f "$notes"' EXIT
-  jq -r --arg all "$all" '"3D models of buildings in Slovenia with real roof shapes, from the national laser scan: \(.chunks) of \($all) chunks of 5 × 5 km."
+  jq -r --arg all "$all" '"3D models of buildings in Slovenia with real roof shapes" + (if (.trees.chunks | length) > 0 then ", and trees" else "" end)
+    + ", from the national laser scan: \(.chunks) of \($all) chunks of 5 × 5 km."
+    + (if (.trees.chunks | length) > 0 then " \(.trees.count) trees, each with its place, ground, height and crown." else "" end)
     + (if (.chunks_missing | length) > 0 then " **Not the whole country yet**; the missing chunks are listed in `about.json`." else "" end) + "\n\n"
     + "| Status | Buildings |\n|---|---|\n" + (.buildings | to_entries | sort_by(-.value) | map("| \(.key) | \(.value) |") | join("\n"))
     + "\n\n| File | |\n|---|---|\n| `cityjson.tar` | the models, CityJSON 2.0, LoD 2.2, one file for each chunk, in EPSG:3794 |\n| `buildings.parquet` | a row for each building: status, height, fit |\n"
