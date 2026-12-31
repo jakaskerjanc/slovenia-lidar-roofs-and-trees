@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The results live in GitHub Releases, not in git. See "Results" in the README.
+# The results live in GitHub Releases, not in git.
 #   ./release.sh get [tag]       bring the chunks of a release (default: the newest) to data/results; what is there stays as it is.
 #                                With ONLY=buildings the trees are left out
 #   ./release.sh publish [tag]   put the results together and publish them (default: results-<today>), then build the demo page anew
@@ -60,19 +60,26 @@ publish() {
   all=$((done + left))
   no_trees=$(jq '.trees.chunks_missing | length' "$out/about.json")
   notes=$(mktemp); trap 'rm -f "$notes"' EXIT
-  jq -r --arg all "$all" '"3D models of buildings in Slovenia with real roof shapes, from the national laser scan: \(.chunks) of \($all) chunks of 5 × 5 km."
+  jq -r --arg all "$all" '"3D models of buildings in Slovenia with real roof shapes" + (if (.trees.chunks | length) > 0 then ", and trees" else "" end)
+    + ", from the national laser scan: \(.chunks) of \($all) chunks of 5 × 5 km."
+    + (if (.trees.chunks | length) > 0 then " \(.trees.count) trees, each with its place, ground, height and crown." else "" end)
     + (if (.chunks_missing | length) > 0 then " **Not the whole country yet**; the missing chunks are listed in `about.json`." else "" end) + "\n\n"
     + "| Status | Buildings |\n|---|---|\n" + (.buildings | to_entries | sort_by(-.value) | map("| \(.key) | \(.value) |") | join("\n"))
     + "\n\n| File | |\n|---|---|\n| `cityjson.tar` | the models, CityJSON 2.0, LoD 2.2, one file for each chunk, in EPSG:3794 |\n| `buildings.parquet` | a row for each building: status, height, fit |\n"
     + "| `sightline.tar` | roofs for Sightline, one file for each map tile |\n| `chunks.tar` | the results by chunk, to unpack in `data/results` and go on from |\n"
     + (if (.trees.chunks | length) > 0 then "| `trees.tar` | \(.trees.count) trees for Sightline, one file for each map tile, from \(.trees.chunks | length) of \((.trees.chunks + .trees.chunks_missing) | length) chunks |\n| `tree-chunks.tar` | the same by chunk, to go on from |\n" else "" end)
     + "| `about.json`, `SHA256SUMS` | counts, sources and checksums |\n\n"
-    + "What each status means is in the [README](https://github.com/jakaskerjanc/slovenia-roofs#results).\n\n**Sources and licence**\n\n- Scan: \(.scan)\n- Outlines: \(.outlines)\n"
+    + "What each status means is in the [README](https://github.com/jakaskerjanc/slovenia-lidar-roofs-and-trees#the-release).\n\n**Sources and licence**\n\n- Scan: \(.scan)\n- Outlines: \(.outlines)\n"
     + (if (.outlines | contains("ODbL")) then "\nThe files of buildings are therefore under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): share what you make of the data under the same licence, and name the sources.\n" else "" end)
     + (if (.trees.chunks | length) > 0 then "\nThe trees come from the scan alone and are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name the source of the scan.\n" else "" end)' "$out/about.json" > "$notes"
 
   title="Results: $done of $all chunks"
-  part=true; [ "$left$no_trees" != 00 ] || { title="Results: all of Slovenia"; part=false; }
+  part=true
+  if [ "$left$no_trees" = 00 ]; then
+    part=false
+    title=$(jq -r '"All of Slovenia: \([.buildings[]] | add / 100000 | round / 10) million buildings"
+      + (if (.trees.chunks | length) > 0 then " and \(.trees.count / 1000000 | round) million trees" else "" end)' "$out/about.json")
+  fi
   # One that was broken off while uploading is there as a draft.
   if gh release view "$TAG" > /dev/null 2>&1; then
     gh release upload "$TAG" "$out"/* --clobber

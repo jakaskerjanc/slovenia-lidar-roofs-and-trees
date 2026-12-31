@@ -1,7 +1,7 @@
 # Many parts at once on Azure: design
 
 28 December 2026. Asked for: about 50 containers with 1 core and 2 GB on Azure Container Apps, a published image, storage for plan and results,
-and results copied here from the storage. How to use it is in the [README](../README.md).
+and results copied here from the storage.
 
 ## How it works
 
