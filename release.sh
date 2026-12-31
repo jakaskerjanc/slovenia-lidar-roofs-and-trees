@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The results live in GitHub Releases, not in git. See "Publishing a release" in docs/running.md.
+# The results live in GitHub Releases, not in git.
 #   ./release.sh get [tag]       bring the chunks of a release (default: the newest) to data/results; what is there stays as it is.
 #                                With ONLY=buildings the trees are left out
 #   ./release.sh publish [tag]   put the results together and publish them (default: results-<today>), then build the demo page anew

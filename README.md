@@ -52,7 +52,7 @@ The `status` of a building:
 `height` is the top of the model above the ground, `scan_height` the top of anything in the scan there, such as a church tower the model lacks.
 `scan` says which survey was used. `LSS_2011-2015` is the old one, used for about a tenth of the country that the open copy of the new scan lacks.
 
-## Running it
+## How it works
 
-See [running it](docs/running.md): setup, running on one or many machines, and publishing. How it works and why:
-[buildings](docs/2026-12-28-national-design.md), [trees](docs/2026-12-29-trees-national-design.md), [trial](docs/2026-12-28-trial-results.md).
+Design notes: [buildings](docs/2026-12-28-national-design.md), [trees](docs/2026-12-29-trees-national-design.md),
+[trial](docs/2026-12-28-trial-results.md).

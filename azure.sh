@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the chunks on Azure Container Apps, many at the same time. See "On Azure" in docs/running.md.
+# Runs the chunks on Azure Container Apps, many at the same time.
 set -euo pipefail
 cd "$(dirname "$0")"
 
