@@ -74,7 +74,12 @@ publish() {
     + (if (.trees.chunks | length) > 0 then "\nThe trees come from the scan alone and are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): name the source of the scan.\n" else "" end)' "$out/about.json" > "$notes"
 
   title="Results: $done of $all chunks"
-  part=true; [ "$left$no_trees" != 00 ] || { title="Results: all of Slovenia"; part=false; }
+  part=true
+  if [ "$left$no_trees" = 00 ]; then
+    part=false
+    title=$(jq -r '"All of Slovenia: \([.buildings[]] | add / 100000 | round / 10) million buildings"
+      + (if (.trees.chunks | length) > 0 then " and \(.trees.count / 1000000 | round) million trees" else "" end)' "$out/about.json")
+  fi
   # One that was broken off while uploading is there as a draft.
   if gh release view "$TAG" > /dev/null 2>&1; then
     gh release upload "$TAG" "$out"/* --clobber
